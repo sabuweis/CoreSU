@@ -48,7 +48,7 @@ import kotlinx.coroutines.withContext
 /** -ENOENT：当前内核没有注册 stealth extension（旧内核或未刷入 CoreSU 内核）。 */
 private const val ERR_NO_HANDLER = -2
 
-private val LEVELS = listOf(
+internal val LEVELS = listOf(
     0 to R.string.stealth_level_off,
     1 to R.string.stealth_level_flag,
     2 to R.string.stealth_level_probe,
@@ -270,7 +270,7 @@ private fun StealthScreenMaterial(
     }
 }
 
-private fun levelSummaryRes(level: Int): Int = when (level) {
+internal fun levelSummaryRes(level: Int): Int = when (level) {
     1 -> R.string.stealth_summary_flag
     2 -> R.string.stealth_summary_probe
     else -> R.string.stealth_summary_off

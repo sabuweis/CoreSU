@@ -5,19 +5,10 @@ name: Build CoreSU APK
 # /ci/tools/gradle、Codeberg 制品中转、runs-on: android），在 GitHub 的托管 runner 上
 # 第一步就会失败，所以这里不复用它们，而是把同样的构建步骤用标准 action 重写一遍。
 #
-# 触发：推到 CoreSU-SukiSU 分支，或在 Actions 页面手动点 Run workflow。
+# 触发：只在 Actions 页面手动 Run workflow（完整出包约 7 分钟，含 ksud 三架构交叉编译）。
+# 日常改动的秒级校验交给 quick-check.yml，别每次跑完整编译。
 
 on:
-  push:
-    branches: [ "CoreSU-SukiSU" ]
-    paths:
-      - 'manager/**'
-      - 'userspace/**'
-      - 'kernel/**'
-      - 'uapi/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
     inputs:
       randomize_identity:
