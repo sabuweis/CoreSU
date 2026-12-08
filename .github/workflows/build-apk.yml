@@ -64,14 +64,40 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # 不用 android-actions/setup-android@v3：它在 runner 镜像自带的 cmdline-tools 16
+      # 上会执行 `sdkmanager tools`，而这个包在新仓库里已经不存在，直接 exit 1。
+      # runner 镜像本来就有完整 SDK，只要把路径指对、再用 sdkmanager 补装需要的包。
+      - name: Locate Android SDK
+        run: |
+          set -eux
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::找不到 Android SDK 目录（试过 $SDK）"
+            exit 1
+          fi
+          SDKM=$(find "$SDK" -type f -name sdkmanager | head -1)
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "PATH=$(dirname "$SDKM"):$PATH" >> "$GITHUB_ENV"
+          echo "sdk=$SDK"
+          echo "sdkmanager=$SDKM"
 
       - name: Install NDK
         run: |
           set -eux
-          sdkmanager --install "ndk;${NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          sdkmanager --install "ndk;${NDK_VERSION}" || true
+          if [ -d "${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" ]; then
+            echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          else
+            FALLBACK=$(ls -d "${ANDROID_SDK_ROOT}"/ndk/* 2>/dev/null | sort -V | tail -1)
+            if [ -z "$FALLBACK" ]; then
+              echo "::error::NDK ${NDK_VERSION} 装不上，runner 上也没有预装任何 NDK"
+              exit 1
+            fi
+            echo "::warning::NDK ${NDK_VERSION} 不可用，回退到 $FALLBACK"
+            echo "ANDROID_NDK_HOME=$FALLBACK" >> "$GITHUB_ENV"
+          fi
+          echo "ndk_home=$(grep ANDROID_NDK_HOME "$GITHUB_ENV" | tail -1)"
 
       - name: Cache cargo registry
         uses: actions/cache@v4
@@ -117,18 +143,48 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Locate Android SDK
+        run: |
+          set -eux
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "$SDK" ]; then
+            echo "::error::找不到 Android SDK 目录（试过 $SDK）"
+            exit 1
+          fi
+          SDKM=$(find "$SDK" -type f -name sdkmanager | head -1)
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "PATH=$(dirname "$SDKM"):$PATH" >> "$GITHUB_ENV"
 
       - name: Install SDK platform, build-tools, NDK, cmake
         run: |
           set -eux
-          sdkmanager --install \
-            "platforms;android-${COMPILE_SDK}" \
-            "build-tools;${BUILD_TOOLS}" \
-            "ndk;${NDK_VERSION}" \
-            "cmake;3.22.1"
-          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          # 逐个装：某个包在仓库里不存在时只跳过它，不要连带其它包一起失败。
+          for pkg in "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}" \
+                     "ndk;${NDK_VERSION}" "cmake;3.22.1"; do
+            sdkmanager --install "$pkg" || echo "::warning::装不上 $pkg，继续"
+          done
+
+          if [ -d "${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" ]; then
+            echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+          else
+            FALLBACK=$(ls -d "${ANDROID_SDK_ROOT}"/ndk/* 2>/dev/null | sort -V | tail -1)
+            [ -n "$FALLBACK" ] || { echo "::error::没有任何可用的 NDK"; exit 1; }
+            echo "::warning::NDK ${NDK_VERSION} 不可用，回退到 $FALLBACK"
+            echo "ANDROID_NDK_HOME=$FALLBACK" >> "$GITHUB_ENV"
+          fi
+
+          # build-tools 也可能装不上目标版本，退回到已有的最高版本
+          if [ ! -d "${ANDROID_SDK_ROOT}/build-tools/${BUILD_TOOLS}" ]; then
+            BT_FALLBACK=$(ls -d "${ANDROID_SDK_ROOT}"/build-tools/* 2>/dev/null | sort -V | tail -1)
+            [ -n "$BT_FALLBACK" ] || { echo "::error::没有 build-tools"; exit 1; }
+            echo "::warning::build-tools ${BUILD_TOOLS} 不可用，回退到 $BT_FALLBACK"
+            echo "BUILD_TOOLS=$(basename "$BT_FALLBACK")" >> "$GITHUB_ENV"
+          fi
+
+          ls "${ANDROID_SDK_ROOT}/platforms" || true
+          ls "${ANDROID_SDK_ROOT}/build-tools" || true
+          ls "${ANDROID_SDK_ROOT}/ndk" || true
 
       - name: Download ksud binaries
         uses: actions/download-artifact@v4
