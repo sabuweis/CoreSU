@@ -1,0 +1,231 @@
+name: Build CoreSU APK
+
+# 这套 workflow 是 GitHub 原生实现，和仓库里原有的 ci.yml / manager.yml / ksud.yml
+# 完全独立。原有的那一套是给 Forgejo + 自建 runner 写的（依赖 /ci/tools/bin/ci-checkout、
+# /ci/tools/gradle、Codeberg 制品中转、runs-on: android），在 GitHub 的托管 runner 上
+# 第一步就会失败，所以这里不复用它们，而是把同样的构建步骤用标准 action 重写一遍。
+#
+# 触发：推到 CoreSU-SukiSU 分支，或在 Actions 页面手动点 Run workflow。
+
+on:
+  push:
+    branches: [ "CoreSU-SukiSU" ]
+    paths:
+      - 'manager/**'
+      - 'userspace/**'
+      - 'kernel/**'
+      - 'uapi/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+    inputs:
+      randomize_identity:
+        description: '随机化 APK 内的 so/类名（Nova 风格，防特征检测）'
+        required: false
+        default: false
+        type: boolean
+
+env:
+  NDK_VERSION: "29.0.14206865"
+  COMPILE_SDK: "37"
+  BUILD_TOOLS: "37.0.0"
+  ANDROID_MIN_SDK: "26"
+  KSU_PACKAGE_NAME: "me.peile.coresu"
+
+jobs:
+
+  # ------------------------------------------------------------
+  # 1. 交叉编译 ksud（三个 ABI）
+  # ------------------------------------------------------------
+  ksud:
+    name: ksud (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-linux-android
+            abi: arm64-v8a
+          - target: armv7-linux-androideabi
+            abi: armeabi-v7a
+          - target: x86_64-linux-android
+            abi: x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # external/BuiltZygisk 是 submodule；ksud 用 rust-embed 把它打进二进制，
+          # 缺了会让 zygisk 功能在运行时找不到 payload。
+          submodules: recursive
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: |
+          set -eux
+          sdkmanager --install "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ matrix.target }}-
+
+      - name: Build ksud
+        run: |
+          set -eux
+          # 仓库自带的脚本只依赖 ANDROID_NDK_HOME，不碰 /ci，可以直接在 GitHub 用。
+          source .github/scripts/setup-rust-build.sh "${{ matrix.target }}" "${ANDROID_MIN_SDK}"
+          cargo build --target "${{ matrix.target }}" --release \
+            --manifest-path ./userspace/ksud/Cargo.toml
+
+      - name: Upload ksud
+        uses: actions/upload-artifact@v4
+        with:
+          name: ksud-${{ matrix.abi }}
+          path: target/${{ matrix.target }}/release/ksud
+          if-no-files-found: error
+          retention-days: 7
+
+  # ------------------------------------------------------------
+  # 2. 编管理器 APK
+  # ------------------------------------------------------------
+  apk:
+    name: Manager APK
+    needs: ksud
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform, build-tools, NDK, cmake
+        run: |
+          set -eux
+          sdkmanager --install \
+            "platforms;android-${COMPILE_SDK}" \
+            "build-tools;${BUILD_TOOLS}" \
+            "ndk;${NDK_VERSION}" \
+            "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Download ksud binaries
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ksud-*
+          path: artifacts
+
+      - name: Place ksud as libksud.so
+        run: |
+          set -eux
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            install -D -m 755 "artifacts/ksud-$abi/ksud" \
+              "manager/app/src/main/jniLibs/$abi/libksud.so"
+          done
+          find manager/app/src/main/jniLibs -type f -exec ls -l {} \;
+
+      # 随机化是可选项：Nova 的 release 构建默认会打散 so 名和类名（防特征检测），
+      # 代价是外部工具再也找不到 libksud.so。默认关掉，需要时才在手动触发里勾上。
+      - name: Randomize packaged identity
+        if: ${{ inputs.randomize_identity }}
+        working-directory: manager
+        run: |
+          set -eux
+          bash ./randomizer
+
+      - name: Build release APK
+        working-directory: manager
+        run: |
+          set -eux
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace \
+            -PKSU_PACKAGE_NAME="${KSU_PACKAGE_NAME}"
+
+      - name: Sign APK
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eux
+          BT="${ANDROID_SDK_ROOT}/build-tools/${BUILD_TOOLS}"
+          UNSIGNED=$(ls manager/app/build/outputs/apk/release/*.apk | head -1)
+          echo "unsigned=$UNSIGNED"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "使用仓库 secret 里的正式签名证书"
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            KS="$RUNNER_TEMP/release.jks"
+            KS_PASS="$KEYSTORE_PASSWORD"
+            ALIAS="$KEY_ALIAS"
+            K_PASS="$KEY_PASSWORD"
+            MODE=release
+          else
+            echo "::warning::没有配置 KEYSTORE_BASE64，改用临时证书签名。APK 可以安装，但和内核里的签名锚不匹配，管理器会认不出内核。"
+            KS="$RUNNER_TEMP/temp.jks"
+            keytool -genkeypair -v -keystore "$KS" -alias coresu-temp \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass android -keypass android \
+              -dname "CN=CoreSU Temporary Build"
+            KS_PASS=android
+            ALIAS=coresu-temp
+            K_PASS=android
+            MODE=temp
+          fi
+
+          VERSION=$(grep -m1 'versionName' manager/app/build.gradle.kts 2>/dev/null || echo "")
+          OUT="CoreSU-${MODE}-$(date +%Y%m%d-%H%M).apk"
+
+          "$BT/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign \
+            --ks "$KS" --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$KS_PASS" --key-pass "pass:$K_PASS" \
+            --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs "$OUT"
+
+          echo "apk=$OUT" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoreSU-${{ steps.sign.outputs.mode }}
+          path: ${{ steps.sign.outputs.apk }}
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summary
+        run: |
+          {
+            echo "### CoreSU 构建完成"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 包名 | \`${KSU_PACKAGE_NAME}\` |"
+            echo "| 签名 | ${{ steps.sign.outputs.mode }} |"
+            echo "| APK | \`${{ steps.sign.outputs.apk }}\` |"
+            echo "| 提交 | \`${GITHUB_SHA:0:8}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
