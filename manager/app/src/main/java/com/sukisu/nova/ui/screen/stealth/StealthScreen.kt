@@ -1,6 +1,5 @@
 package com.sukisu.nova.ui.screen.stealth
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,9 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,7 +27,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -44,12 +40,7 @@ import com.sukisu.nova.ui.component.material.LargeFlexibleTopAppBar
 import com.sukisu.nova.ui.component.material.TopBarBackButton
 import com.sukisu.nova.ui.component.material.expressiveTopAppBarColors
 import com.sukisu.nova.ui.navigation3.LocalNavigator
-import com.sukisu.nova.ui.theme.Shapes
-import com.sukisu.nova.ui.theme.ThemeController
-import com.sukisu.nova.ui.theme.Typography
-import com.sukisu.nova.ui.theme.animateAsState
 import com.sukisu.nova.ui.theme.backgroundAwareColor
-import com.sukisu.nova.ui.theme.rememberKernelSUColorScheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,28 +107,39 @@ fun StealthScreen() {
         }
     }
 
-    val content: @Composable () -> Unit = {
-        StealthScreenMaterial(
-            state = StealthState(
-                level = level,
-                selected = selected,
-                supported = supported,
-                loading = loading,
-                busy = busy,
-                feedback = feedback,
-                failed = failed,
-            ),
-            onBack = { navigator.pop() },
-            onSelect = { selected = it },
-            onApply = apply,
-        )
-    }
+    val state = StealthState(
+        level = level,
+        selected = selected,
+        supported = supported,
+        loading = loading,
+        busy = busy,
+        feedback = feedback,
+        failed = failed,
+    )
+    val actions = StealthActions(
+        onBack = { navigator.pop() },
+        onSelect = { selected = it },
+        onApply = apply,
+    )
 
+    // 两套皮肤各用各的原生实现，和 CpuSpoof / VersionSpoof 的惯例一致：
+    // Material 走 Material 组件，Miuix 走 miuix 组件，不是同一套布局换配色。
     when (LocalUiMode.current) {
-        UiMode.Material -> content()
-        UiMode.Miuix -> MiuixSkinMaterialTheme { content() }
+        UiMode.Material -> StealthScreenMaterial(
+            state = state,
+            onBack = actions.onBack,
+            onSelect = actions.onSelect,
+            onApply = actions.onApply,
+        )
+        UiMode.Miuix -> StealthMiuix(state, actions)
     }
 }
+
+internal data class StealthActions(
+    val onBack: () -> Unit,
+    val onSelect: (Int) -> Unit,
+    val onApply: () -> Unit,
+)
 
 internal data class StealthState(
     val level: Int = 0,
@@ -300,34 +302,3 @@ private fun StealthSection(
     }
 }
 
-/**
- * Miuix 皮肤下没有 Material 主题在栈上，这里补一层与设置页一致的配色，
- * 让同一套 Material 组件在两套皮肤下观感一致（与 AboutScreen 的做法相同）。
- */
-private val MiuixDefaultSeed = Color(0xFF3482FF)
-
-@Composable
-private fun MiuixSkinMaterialTheme(content: @Composable () -> Unit) {
-    val appSettings = remember { ThemeController.getAppSettings() }
-    val colorMode = appSettings.colorMode
-    val darkTheme = colorMode.isDark || (colorMode.isSystem && isSystemInDarkTheme())
-    val seedColor = when {
-        appSettings.keyColor != 0 -> Color(appSettings.keyColor)
-        colorMode.isMonet -> Color.Unspecified
-        else -> MiuixDefaultSeed
-    }
-    val colorScheme = rememberKernelSUColorScheme(
-        seedColor = seedColor,
-        isDark = darkTheme,
-        isAmoled = colorMode.isAmoled,
-        paletteStyle = appSettings.paletteStyle,
-        colorSpec = appSettings.colorSpec,
-    )
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme.animateAsState(),
-        motionScheme = MotionScheme.expressive(),
-        shapes = Shapes,
-        typography = Typography,
-        content = content,
-    )
-}
