@@ -1,4 +1,4 @@
-name: Build kernelsu.ko
+name: CoreSU Kernel Module
 
 # 交叉编译 CoreSU 内核模块，覆盖 8 个 KMI。
 #
