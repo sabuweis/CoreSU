@@ -253,6 +253,22 @@ void track_throne(bool prune_only)
         }
         buf[count] = '\0';
 
+        // The kernel_read() above returns everything available starting at
+        // line_start, so buf may hold the current entry followed by the next
+        // one. Cut it at the first newline; otherwise the trailing fields of
+        // the following line end up inside uid and kstrtou32() rejects them
+        // ("10063\nandroid.uid.networkstack"). packages.list has shared-UID
+        // entries with only two fields, so this happens on ordinary devices.
+        char *newline = strchr(buf, '\n');
+        if (newline)
+            *newline = '\0';
+
+        // A blank line carries no entry; skip it and keep the rest of the file.
+        if (buf[0] == '\0') {
+            line_start = pos;
+            continue;
+        }
+
         struct uid_data *data = kzalloc(sizeof(struct uid_data), GFP_KERNEL);
         if (!data) {
             filp_close(fp, 0);
@@ -263,17 +279,20 @@ void track_throne(bool prune_only)
         const char *delim = " ";
         char *package = strsep(&tmp, delim);
         char *uid = strsep(&tmp, delim);
-        if (!uid || !package) {
+        if (!uid || !package || !package[0] || !uid[0]) {
             kfree(data);
             pr_err("update_uid: package or uid is NULL!\n");
-            break;
+            // One malformed line must not discard every entry read after it.
+            line_start = pos;
+            continue;
         }
 
         u32 res;
         if (kstrtou32(uid, 10, &res)) {
             kfree(data);
             pr_err("update_uid: uid parse err\n");
-            break;
+            line_start = pos;
+            continue;
         }
         data->uid = res;
         strscpy(data->package, package, sizeof(data->package));

@@ -259,12 +259,19 @@ static __always_inline bool check_v2_signature(char *path, unsigned expected_siz
         if (id == 0x7109871au) {
             v2_signing_blocks++;
             v2_signing_valid = check_block(fp, &pos, pair_end, expected_size, expected_sha256);
-        } else if (id != 0x42726577u) { // APK verity padding
+        } else {
             // https://cs.android.com/android/platform/superproject/+/android-latest-release:tools/apksig/src/main/java/com/android/apksig/internal/apk/ApkSigningBlockUtils.java;l=102;drc=ebe4dfd4fd6550c949a6c7c2427484bf5e96500b
+            //
+            // AOSP skips every ID-value pair it does not recognize. The block
+            // legitimately carries v3 (0xf05368c0), v3.1 (0x1b93ad61), verity
+            // padding (0x42726577) and future scheme entries next to v2.
+            // Treating them as fatal made any APK produced by apksigner's
+            // default v2+v3 signing fail this check, so the manager was never
+            // crowned and the UI kept reporting "not installed" even though
+            // the certificate size and SHA-256 matched the built-in anchor.
 #ifdef CONFIG_KSU_DEBUG
-            pr_info("Unexpected signature block id: 0x%08x\n", id);
+            pr_info("Skipping unrelated signature block id: 0x%08x\n", id);
 #endif
-            goto invalid;
         }
         pos = pair_end;
     }

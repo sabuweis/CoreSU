@@ -279,9 +279,15 @@ jobs:
           OUT="CoreSU-${MODE}-$(date +%Y%m%d-%H%M).apk"
 
           "$BT/zipalign" -p -f 4 "$UNSIGNED" "$RUNNER_TEMP/aligned.apk"
+          # 只签 v2。内核的 check_v2_signature() 只认 0x7109871a 这一个
+          # ID-value 对；apksigner 默认还会加一个 v3 块(0xf05368c0)，
+          # 老内核遇到它就判整份签名无效，管理器永远不被 crown。
+          # 关掉 v3 后签出的 APK 既能装，也能被现有内核认出来。
           "$BT/apksigner" sign \
             --ks "$KS" --ks-key-alias "$ALIAS" \
             --ks-pass "pass:$KS_PASS" --key-pass "pass:$K_PASS" \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
             --out "$OUT" "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" verify --print-certs "$OUT"
 
