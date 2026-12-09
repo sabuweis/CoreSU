@@ -48,23 +48,20 @@ struct super_block;
 struct superblock_security_struct;
 struct superblock_security_struct *ksu_selinux_superblock(const struct super_block *sb);
 
-#if defined(MODULE) && defined(CONFIG_DEBUG_INFO_BTF)
-int __init ksu_selinux_inode_init(void);
-#else
+/*
+ * The BTF blob-offset lookup is gone - see selinux/inode.c for why. Both init
+ * hooks stay as no-op inlines instead of being deleted, so core/init.c and
+ * feature/selinux_hide.c keep compiling without a single edit.
+ */
 static inline int ksu_selinux_inode_init(void)
 {
     return 0;
 }
-#endif
 
-#if defined(MODULE) && defined(CONFIG_DEBUG_INFO_BTF) && LINUX_VERSION_CODE >= KERNEL_VERSION(5, 13, 0)
-int ksu_selinux_superblock_init(void);
-#else
 static inline int ksu_selinux_superblock_init(void)
 {
     return 0;
 }
-#endif
 
 extern u32 ksu_file_sid;
 
