@@ -1,9 +1,0 @@
-name: Build kernelsu.ko
-on:
-  workflow_dispatch:
-jobs:
-  probe:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Echo
-        run: echo probe-ok
