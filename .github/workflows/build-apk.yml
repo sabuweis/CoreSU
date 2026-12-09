@@ -40,8 +40,6 @@ jobs:
   # ------------------------------------------------------------
   ksud:
     name: ksud (${{ matrix.abi }})
-    # push 触发只为验证内核改动，ksud / APK 不重编，省 runner 时间。
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -132,7 +130,6 @@ jobs:
   apk:
     name: Manager APK
     needs: ksud
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
