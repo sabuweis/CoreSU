@@ -1,39 +1,28 @@
-name: Build kernelsu.ko (all KMI)
+name: Build kernelsu.ko
 
-# 交叉编译 CoreSU 的内核模块 kernelsu.ko，覆盖 8 个 KMI。
+# 交叉编译 CoreSU 内核模块，覆盖 8 个 KMI。
 #
-# 为什么不复用仓库里原有的 build-lkm.yml / ddk-lkm.yml：
+# 为什么不用仓库里原有的 build-lkm.yml / ddk-lkm.yml：
 #   那两个是给 Forgejo + 自建 runner 写的，依赖 /ci/tools/bin/ci-checkout、
 #   /ci/slots 并行槽位、Codeberg 制品中转，在 GitHub 托管 runner 上第一步就失败。
-#   编译逻辑（make 参数、产物命名）沿用它们，只把外围换成 GitHub 原生。
+#   编译参数与产物命名沿用它们。
 #
-# 为什么用 `docker run` 而不是 jobs.<id>.container：
-#   DDK 镜像里没有 node20，actions/checkout 和 actions/upload-artifact 在
-#   容器 job 里会挂。所以让 checkout/upload 留在 runner 上跑，只把 make
-#   塞进镜像 —— 源码目录用 -v 挂进去，产物自然落在 runner 的工作区。
+# 为什么用 docker run 而不是 jobs.<id>.container：
+#   DDK 镜像里没有 node20，actions/checkout 和 actions/upload-artifact 在容器 job 里会挂。
+#   所以 checkout/upload 留在 runner 上跑，只把 make 塞进镜像，源码用 -v 挂进去。
 #
-# 签名锚点从 kernel/Kbuild 里读，不在这里硬编码，保证只有一个真源。
+# 签名锚点从 kernel/Kbuild 读取，workflow 里不重复写，保证只有一处真源。
 
 on:
   workflow_dispatch:
-    inputs:
-      ddk_release:
-        description: 'DDK 镜像发布号（默认 20260828）'
-        required: false
-        default: '20260828'
-        type: string
-      kmi_filter:
-        description: '只编某一个 KMI（留空=全部 8 个），如 android13-5.15'
-        required: false
-        default: ''
-        type: string
 
 env:
-  KSU_PACKAGE_NAME: "me.peile.coresu"
+  KSU_PACKAGE_NAME: me.peile.coresu
+  DDK_RELEASE: "20260828"
 
 jobs:
   ko:
-    name: ${{ matrix.kmi }}
+    name: ko-${{ matrix.kmi }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -48,28 +37,13 @@ jobs:
           - android16-6.12
           - android17-6.18
     steps:
-      - name: Skip if filtered out
-        id: gate
-        run: |
-          want="${{ inputs.kmi_filter }}"
-          if [ -n "$want" ] && [ "$want" != "${{ matrix.kmi }}" ]; then
-            echo "跳过 ${{ matrix.kmi }}（本次只编 $want）"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Checkout
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/checkout@v4
         with:
           submodules: false
           fetch-depth: 1
 
-      # 签名锚点的唯一真源就是 kernel/Kbuild，这里读出来传给 make，
-      # 避免 workflow / Kbuild / keystore 三处数字各写一份导致不同步。
       - name: Read signature anchor from Kbuild
-        if: steps.gate.outputs.skip != 'true'
         id: anchor
         run: |
           set -eux
@@ -79,79 +53,42 @@ jobs:
           test -n "$HASH"
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "hash=$HASH" >> "$GITHUB_OUTPUT"
-          echo "锚点：size=$SIZE hash=$HASH"
+          echo "锚点 size=$SIZE hash=$HASH"
 
       - name: Pull DDK image
-        if: steps.gate.outputs.skip != 'true'
         run: |
           set -eux
-          IMAGE="ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-${{ inputs.ddk_release || '20260828' }}"
-          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
-          docker pull "$IMAGE"
+          docker pull "ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-${DDK_RELEASE}"
 
       - name: Build kernelsu.ko
-        if: steps.gate.outputs.skip != 'true'
         env:
           KMI: ${{ matrix.kmi }}
           SIZE: ${{ steps.anchor.outputs.size }}
           HASH: ${{ steps.anchor.outputs.hash }}
-          BUILD_REF: ${{ github.ref_name }}
         run: |
           set -eux
+          IMAGE="ghcr.io/ylarod/ddk-min:${KMI}-${DDK_RELEASE}"
           docker run --rm --privileged \
-            -v "$GITHUB_WORKSPACE:/src" \
+            -v "$PWD:/src" \
             -w /src/kernel \
             -e KMI_TAG="$KMI" \
-            -e CONFIG_KSU=m \
-            -e CONFIG_KPM=y \
-            -e CC=clang \
             -e KSU_PACKAGE_NAME="$KSU_PACKAGE_NAME" \
             -e KSU_EXPECTED_SIZE="$SIZE" \
             -e KSU_EXPECTED_HASH="$HASH" \
-            -e KSU_BUILD_REF="$BUILD_REF" \
+            -e KSU_BUILD_REF="$GITHUB_REF_NAME" \
             "$IMAGE" \
-            bash -c '
-              set -eux
-              echo "=== KMI: ${KMI_TAG:-unknown} / anchor ${KSU_EXPECTED_SIZE} ${KSU_EXPECTED_HASH} ==="
-              make CONFIG_KSU="$CONFIG_KSU" CONFIG_KPM="$CONFIG_KPM" CC="$CC" \
-                KSU_PACKAGE_NAME="$KSU_PACKAGE_NAME" \
-                KSU_EXPECTED_SIZE="$KSU_EXPECTED_SIZE" \
-                KSU_EXPECTED_HASH="$KSU_EXPECTED_HASH" \
-                KSU_BUILD_REF="$KSU_BUILD_REF"
-              llvm-strip -d kernelsu.ko
-              ls -la kernelsu.ko
-            '
+            bash -c 'set -eux; echo "KMI=${KMI_TAG} size=${KSU_EXPECTED_SIZE}"; make CONFIG_KSU=m CONFIG_KPM=y CC=clang KSU_PACKAGE_NAME="$KSU_PACKAGE_NAME" KSU_EXPECTED_SIZE="$KSU_EXPECTED_SIZE" KSU_EXPECTED_HASH="$KSU_EXPECTED_HASH" KSU_BUILD_REF="$KSU_BUILD_REF"; llvm-strip -d kernelsu.ko; ls -la kernelsu.ko'
 
-      - name: Rename artifact
-        if: steps.gate.outputs.skip != 'true'
+      - name: Collect artifact
         run: |
           set -eux
-          OUT="out/${{ matrix.kmi }}_kernelsu.ko"
           mkdir -p out
-          cp kernel/kernelsu.ko "$OUT"
-          ls -la "$OUT"
-          echo "大小：$(du -h "$OUT" | cut -f1)"
+          cp kernel/kernelsu.ko "out/${{ matrix.kmi }}_kernelsu.ko"
+          ls -la out/
 
       - name: Upload
-        if: steps.gate.outputs.skip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: kernelsu-${{ matrix.kmi }}
           path: out/${{ matrix.kmi }}_kernelsu.ko
           if-no-files-found: error
-
-  summary:
-    name: Summary
-    needs: ko
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Report
-        run: |
-          {
-            echo "### kernelsu.ko 编译结果"
-            echo ""
-            echo "| KMI | 结果 |"
-            echo "|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "看上面各 job 的结论；成功的会作为 artifact 提供下载。"
