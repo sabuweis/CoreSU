@@ -44,6 +44,9 @@ jobs:
     # 必须先编出 kernelsu.ko，否则 bin/<arch>/ 是空的，rust-embed 会把空 assets
     # 编进 libksud.so，装出来的 APK 里没有任何内核模块。
     needs: ko
+    # 8 个 KMI 里挂掉个别几条，不该让整条出包链报废——能编出几个就嵌几个，
+    # 只要还有至少一个 ko 就继续出 APK。全部失败才停。
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
@@ -123,12 +126,22 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Require at least one kernelsu.ko
+        run: |
+          set -eux
+          ls -la artifacts/ || true
+          count=$(ls artifacts/*_kernelsu.ko 2>/dev/null | wc -l | tr -d ' ')
+          echo "收到的 ko 数量: $count"
+          test "$count" -ge 1
+
       - name: Prepare LKM files
         if: matrix.abi == 'arm64-v8a'
         run: |
           set -eux
           mkdir -p userspace/ksud/bin/aarch64
           cp artifacts/*_kernelsu.ko userspace/ksud/bin/aarch64/
+          echo "嵌入的 KMI："
+          ls -1 userspace/ksud/bin/aarch64/*_kernelsu.ko | sed 's#.*/##'
           ls -la userspace/ksud/bin/aarch64/
 
       - name: Build ksud
@@ -336,9 +349,27 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # push 触发只编当前在用的 KMI 做快速验证；dispatch 才编全 8 个。
+      # 所有支持的 KMI 一律全编，和原版 CoreSU / 上游 SukiSU 对齐。
+      # late_load.rs 只会按运行内核的 KMI 去 assets 里取
+      # 「{kmi}_kernelsu.ko」，取不到就直接报错，没有回退路径；
+      # 少编任何一个 KMI，就等于那个内核版本用不了这个 APK。
+      #
+      # android16-6.12 / android17-6.18 标 experimental：DDK 对这两条线
+      # 的支持比老内核新，编不过时不该把整条出包链掐死（见 continue-on-error）。
       matrix:
-        kmi: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["android12-5.10","android13-5.10","android13-5.15","android14-5.15","android14-6.1","android15-6.6","android16-6.12","android17-6.18"]') || fromJSON('["android15-6.6"]') }}
+        include:
+          - kmi: android12-5.10
+          - kmi: android13-5.10
+          - kmi: android13-5.15
+          - kmi: android14-5.15
+          - kmi: android14-6.1
+          - kmi: android15-6.6
+          - kmi: android16-6.12
+            experimental: true
+          - kmi: android17-6.18
+            experimental: true
+    # 实验位失败时把结果算作成功，保证 ksud/apk 仍能带着其余 KMI 出包。
+    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
