@@ -41,6 +41,9 @@ jobs:
   ksud:
     name: ksud (${{ matrix.abi }})
     runs-on: ubuntu-latest
+    # 必须先编出 kernelsu.ko，否则 bin/<arch>/ 是空的，rust-embed 会把空 assets
+    # 编进 libksud.so，装出来的 APK 里没有任何内核模块。
+    needs: ko
     strategy:
       fail-fast: false
       matrix:
@@ -107,6 +110,26 @@ jobs:
             ~/.cargo/git
           key: cargo-${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-${{ matrix.target }}-
+
+      # 上游 sukisu/.github/workflows/ksud.yml 用 pack_lkm 开关做这件事：
+      #   cp artifacts/aarch64-android*-lkm/*_kernelsu.ko ./userspace/ksud/bin/aarch64/
+      # userspace/ksud/bin/.gitignore 里写了 **/*.ko，所以 ko 永远不在仓库里，
+      # 必须在 cargo build 之前塞进去，rust-embed 才会把它打进 libksud.so。
+      # 少了这步，libksud.so 里只剩 lkm_image_bootstrap.o 引导存根，没有真模块。
+      - name: Download kernelsu.ko artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: kernelsu-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Prepare LKM files
+        if: matrix.abi == 'arm64-v8a'
+        run: |
+          set -eux
+          mkdir -p userspace/ksud/bin/aarch64
+          cp artifacts/*_kernelsu.ko userspace/ksud/bin/aarch64/
+          ls -la userspace/ksud/bin/aarch64/
 
       - name: Build ksud
         run: |
