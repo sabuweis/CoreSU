@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
+import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ui.LocalUiMode
 import com.sukisu.nova.ui.UiMode
 import com.sukisu.nova.ui.component.material.ExpressiveScaffold
@@ -137,12 +138,26 @@ fun StealthScreen() {
 
     val toggleIcon: () -> Unit = toggle@{
         if (iconHidden) {
-            // 已经藏起来了：直接恢复，不需要再确认
-            StealthFlags.setIconHidden(context, false)
-            BuiltinAppIcons.setVisible(context, true)
-            iconHidden = false
-            failed = false
-            feedback = restoreDoneMsg
+            // 已经藏起来了：直接恢复，不需要再确认。
+            // 注意必须把用户原来选的图标一起带回去 —— setVisible 的 icon 默认值是
+            // DEFAULT_ID，直接 setVisible(context, true) 会把自定义图标冲掉。
+            scope.launch {
+                StealthFlags.setIconHidden(context, false)
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val settings = SettingsRepositoryImpl()
+                        BuiltinAppIcons.setVisible(
+                            context = context,
+                            visible = true,
+                            icon = BuiltinAppIcons.find(settings.appIconId),
+                            dynamicColor = settings.appIconDynamicColor,
+                        )
+                    }
+                }
+                iconHidden = false
+                failed = false
+                feedback = restoreDoneMsg
+            }
         } else {
             // 要藏：先弹确认，讲清楚「只能靠拨号盘找回」
             showHideConfirm = true

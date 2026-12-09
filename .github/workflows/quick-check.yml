@@ -49,11 +49,20 @@ jobs:
           done
           find manager/app/src/main/jniLibs -type f | sort
 
+      # :app:bundleKpmModules 是 preBuild 依赖，会联网去 KPM release API 拉 kpm-*.ko
+      # 塞进 assets。快校验只编译 Kotlin，不需要这些模块，但该任务照样会被触发；
+      # 网络一抖（SSLHandshakeException / EOFException）整条校验就挂，
+      # 报出来的还是「Compile Kotlin failure」，和代码无关 —— 2026-12-09 就是这么误伤一次。
+      # 该任务支持 KPM_MODULE_DIR 离线降级：只要这个变量非空就完全不走网络，
+      # 发现目录里没有 kpm.ko 时只 warn 然后 return。这里给个空目录即可。
       - name: Compile release Kotlin
         working-directory: manager
+        env:
+          KPM_MODULE_DIR: ${{ github.workspace }}/.kpm-empty
         run: |
           set -o pipefail
           chmod +x gradlew
+          mkdir -p "$KPM_MODULE_DIR"
           ./gradlew :app:compileReleaseKotlin --no-daemon --stacktrace \
             -PKSU_PACKAGE_NAME="${KSU_PACKAGE_NAME}" 2>&1 | tee ../kotlin.log
 
