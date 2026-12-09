@@ -115,6 +115,43 @@ object BuiltinAppIcons {
             .none { isComponentEnabled(pm, ComponentName(context, it)) }
     }
 
+    /**
+     * CoreSU 隐身：可见性总开关。
+     *
+     * `visible = false` 会把 MainActivity 本体和全部 8 个 icon alias 一起禁用
+     * （4 个图标 × 动态/静态两套变体），桌面和抽屉里都找不到任何入口，
+     * launcher 甚至拿不到一个 MAIN/LAUNCHER 组件。
+     *
+     * `visible = true` 等价于 [apply]，按 [icon] 恢复成正常的多入口状态。
+     *
+     * 重要：`visible = false` 之后 App **只能靠拨号盘密令重新唤醒**
+     * （见 StealthReceiver / StealthUnlockActivity）。没有装暗门时不要调用，
+     * 否则除了重装 APK 没有任何办法把图标叫回来。
+     */
+    fun setVisible(
+        context: Context,
+        visible: Boolean,
+        icon: BuiltinAppIcon = find(DEFAULT_ID),
+        dynamicColor: Boolean = false,
+    ) {
+        if (visible) {
+            apply(context, icon, dynamicColor)
+            return
+        }
+        val pm = context.packageManager
+        setEnabled(pm, ComponentName(context, mainActivityName), false)
+        allAliasClassNames().forEach { setEnabled(pm, ComponentName(context, it), false) }
+    }
+
+    /** 是否有任何一个入口当前是可用的（用来判断现在是不是隐身状态）。 */
+    fun isAnyEntryVisible(context: Context): Boolean {
+        val pm = context.packageManager
+        if (isComponentEnabled(pm, ComponentName(context, mainActivityName))) {
+            return true
+        }
+        return allAliasClassNames().any { isComponentEnabled(pm, ComponentName(context, it)) }
+    }
+
     private fun isComponentEnabled(pm: PackageManager, component: ComponentName): Boolean {
         val state = try {
             pm.getComponentEnabledSetting(component)

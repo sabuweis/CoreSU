@@ -49,6 +49,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles
  * 与 Material 版是两套独立实现（和 CpuSpoof / VersionSpoof 的做法一致），
  * 用 Miuix 原生控件而不是把 Material 布局套一层配色：卡片、顶栏、选择项
  * 都走 miuix 组件，模糊背景与滚动行为也和其它 Miuix 页面统一。
+ *
+ * 页面分三块，其中「图标隐藏」和「救回密令」是纯 App 层的能力，
+ * 所以它们不受 [StealthState.supported] 约束 —— 没刷内核也能藏图标。
  */
 @Composable
 internal fun StealthMiuix(s: StealthState, a: StealthActions) {
@@ -96,7 +99,45 @@ internal fun StealthMiuix(s: StealthState, a: StealthActions) {
         ) {
             if (s.busy || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
 
-            if (!s.supported) {
+            if (s.supported) {
+                StealthSectionMiuix(R.string.stealth_section_level) {
+                    LEVELS.forEach { (value, labelRes) ->
+                        CheckboxPreference(
+                            title = stringResource(labelRes),
+                            summary = stringResource(levelSummaryRes(value)),
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                            checkboxLocation = CheckboxLocation.End,
+                            checked = s.selected == value,
+                            holdDownState = s.selected == value,
+                            enabled = !s.busy,
+                            onCheckedChange = { a.onSelect(value) },
+                        )
+                    }
+                }
+
+                StealthSectionMiuix(R.string.stealth_section_note) {
+                    Text(
+                        text = stringResource(R.string.stealth_warning),
+                        color = colorScheme.error,
+                        style = textStyles.body2,
+                    )
+                    Text(
+                        text = stringResource(R.string.stealth_current, s.level),
+                        style = textStyles.body2,
+                        color = colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+
+                TextButton(
+                    text = stringResource(R.string.stealth_apply),
+                    onClick = a.onApply,
+                    enabled = s.canApply,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp),
+                )
+            } else {
                 StealthSectionMiuix(null) {
                     Text(
                         text = stringResource(R.string.stealth_unsupported),
@@ -104,46 +145,47 @@ internal fun StealthMiuix(s: StealthState, a: StealthActions) {
                         style = textStyles.body2,
                     )
                 }
-                return@Column
             }
 
-            StealthSectionMiuix(R.string.stealth_section_level) {
-                LEVELS.forEach { (value, labelRes) ->
-                    CheckboxPreference(
-                        title = stringResource(labelRes),
-                        summary = stringResource(levelSummaryRes(value)),
-                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                        checkboxLocation = CheckboxLocation.End,
-                        checked = s.selected == value,
-                        holdDownState = s.selected == value,
-                        enabled = !s.busy,
-                        onCheckedChange = { a.onSelect(value) },
+            // 纯 App 层：藏桌面图标，和内核档位无关。
+            StealthSectionMiuix(R.string.stealth_section_icon) {
+                CheckboxPreference(
+                    title = stringResource(R.string.stealth_icon_hide_title),
+                    summary = stringResource(R.string.stealth_icon_hide_summary),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    checkboxLocation = CheckboxLocation.End,
+                    checked = s.iconHidden,
+                    holdDownState = s.iconHidden,
+                    onCheckedChange = { a.onToggleIcon() },
+                )
+                if (!s.iconHidden) {
+                    Text(
+                        text = stringResource(R.string.stealth_icon_hide_warning),
+                        color = colorScheme.error,
+                        style = textStyles.body2,
                     )
                 }
             }
 
-            StealthSectionMiuix(R.string.stealth_section_note) {
+            StealthSectionMiuix(R.string.stealth_section_code) {
                 Text(
-                    text = stringResource(R.string.stealth_warning),
-                    color = colorScheme.error,
+                    text = stringResource(R.string.stealth_code_title),
                     style = textStyles.body2,
                 )
                 Text(
-                    text = stringResource(R.string.stealth_current, s.level),
+                    text = stringResource(R.string.stealth_code_summary),
                     style = textStyles.body2,
                     color = colorScheme.onSurfaceVariantSummary,
                 )
+                TextButton(
+                    text = stringResource(R.string.stealth_code_change),
+                    onClick = a.onChangeCode,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp),
+                )
             }
-
-            TextButton(
-                text = stringResource(R.string.stealth_apply),
-                onClick = a.onApply,
-                enabled = s.canApply,
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp),
-            )
 
             s.feedback?.let { message ->
                 StealthSectionMiuix(null) {

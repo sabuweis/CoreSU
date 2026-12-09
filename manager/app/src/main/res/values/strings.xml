@@ -2002,4 +2002,25 @@
     <string name="stealth_saved">Saved. Takes effect immediately, no reboot needed.</string>
     <string name="stealth_unsupported">The running kernel has no stealth extension. Flash a CoreSU kernel to use this page.</string>
     <string name="stealth_load_failed">Could not read the current level.</string>
+    <string name="stealth_section_icon">Icon hiding</string>
+    <string name="stealth_icon_hide_title">Hide the launcher icon</string>
+    <string name="stealth_icon_hide_summary">Disables every launcher entry of the manager, so the launcher has nothing to show.</string>
+    <string name="stealth_icon_hide_warning">Once hidden, the only way back is dialling ##70707## and typing the rescue code. Make sure that code works before you hide the icon.</string>
+    <string name="stealth_confirm_hide">Hide</string>
+    <string name="stealth_icon_hide_done">Launcher icon hidden. Dial ##70707## and enter the rescue code to bring it back.</string>
+    <string name="stealth_icon_restore_done">Launcher icon restored.</string>
+    <string name="stealth_icon_restore">Show the launcher icon again</string>
+    <string name="stealth_section_code">Rescue code</string>
+    <string name="stealth_code_title">Current rescue code</string>
+    <string name="stealth_code_summary">Kept in /data/adb/ksu/stealth_code with mode 600 and owner root, so ordinary apps cannot read it. Dial ##70707## to type it and bring the icon back.</string>
+    <string name="stealth_code_change">Change code</string>
+    <string name="stealth_code_hint">Digits only, up to 12</string>
+    <string name="stealth_code_saved">Rescue code saved.</string>
+    <string name="stealth_code_failed">Could not write the rescue code. Root is required.</string>
+    <string name="stealth_unlock_title">Restore CoreSU</string>
+    <string name="stealth_unlock_message">Enter the rescue code to bring the icon back.</string>
+    <string name="stealth_unlock_hint">Rescue code</string>
+    <string name="stealth_unlock_wrong">Wrong code.</string>
+    <string name="stealth_unlock_too_many">Too many attempts. Dial ##70707## again.</string>
+    <string name="stealth_unlock_done">Restored.</string>
 </resources>

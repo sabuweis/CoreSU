@@ -1992,4 +1992,25 @@
     <string name="stealth_saved">已保存，立即生效，无需重启。</string>
     <string name="stealth_unsupported">当前内核没有注册隐身扩展。刷入 CoreSU 内核后此页可用。</string>
     <string name="stealth_load_failed">读取当前档位失败。</string>
+    <string name="stealth_section_icon">图标隐藏</string>
+    <string name="stealth_icon_hide_title">隐藏桌面图标</string>
+    <string name="stealth_icon_hide_summary">禁用管理器的全部桌面入口，桌面和应用列表里都不会再出现它。</string>
+    <string name="stealth_icon_hide_warning">隐藏之后唯一的找回方式是拨 ##70707## 并输入救回密令。隐藏前请先确认这个密令能用。</string>
+    <string name="stealth_confirm_hide">隐藏</string>
+    <string name="stealth_icon_hide_done">桌面图标已隐藏。拨 ##70707## 并输入救回密令即可找回。</string>
+    <string name="stealth_icon_restore_done">桌面图标已恢复。</string>
+    <string name="stealth_icon_restore">重新显示桌面图标</string>
+    <string name="stealth_section_code">救回密令</string>
+    <string name="stealth_code_title">当前救回密令</string>
+    <string name="stealth_code_summary">存放在 /data/adb/ksu/stealth_code，权限 600、属主 root，普通应用读不到。拨 ##70707## 输入它即可恢复图标。</string>
+    <string name="stealth_code_change">修改密令</string>
+    <string name="stealth_code_hint">只填数字，最长 12 位</string>
+    <string name="stealth_code_saved">救回密令已保存。</string>
+    <string name="stealth_code_failed">写入救回密令失败，需要 root。</string>
+    <string name="stealth_unlock_title">恢复 CoreSU</string>
+    <string name="stealth_unlock_message">输入救回密令以恢复桌面图标。</string>
+    <string name="stealth_unlock_hint">救回密令</string>
+    <string name="stealth_unlock_wrong">密令错误。</string>
+    <string name="stealth_unlock_too_many">尝试次数过多，请重新拨 ##70707##。</string>
+    <string name="stealth_unlock_done">已恢复。</string>
 </resources>

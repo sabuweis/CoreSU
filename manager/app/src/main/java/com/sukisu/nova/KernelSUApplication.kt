@@ -24,6 +24,7 @@ import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.data.repository.SuperUserRepositoryImpl
 import com.sukisu.nova.data.repository.ThemeMediaInterceptor
 import com.sukisu.nova.data.repository.protectThemeStoreRedirectCredentials
+import com.sukisu.nova.ui.security.StealthFlags
 import com.sukisu.nova.ui.util.BuiltinAppIcons
 import com.sukisu.nova.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -131,6 +132,8 @@ class KernelSUApplication : Application(), ViewModelStoreOwner, coil.ImageLoader
                     // components in that window is the same failure as moving them at startup.
                     delay(LAUNCHER_RESTORE_DELAY_MS.milliseconds)
                     if (startedActivities > 0) return@launch
+                    // CoreSU: 隐身在身时绝不能「修复」图标，否则等于替用户把入口暴露出来
+                    if (StealthFlags.isIconHidden(this@KernelSUApplication)) return@launch
                     runCatching {
                         val settings = SettingsRepositoryImpl()
                         BuiltinAppIcons.applyIfNeeded(
