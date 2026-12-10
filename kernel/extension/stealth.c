@@ -133,19 +133,24 @@ int ksu_stealth_set_level(u32 level)
     return 0;
 }
 
-bool ksu_stealth_fingerprint_filtered(void)
+/*
+ * dispatch 判定 1：是否对这个调用者隐瞒"我是管理器"。
+ *
+ * 这是 CoreSU 原版语义，也是隐身模式存在的全部理由：档位 1 起，内核在
+ * GET_INFO 里不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App 于是认为
+ * is_manager == false，整个界面伪装成"未安装"。管理器自己也在伪装范围内，
+ * 不作豁免——豁免它等于让隐身半途而废。
+ *
+ * 唯一豁免 uid 0（su 会话与 ksud CLI）。管理器 App 与管理器进程都不是 uid 0，
+ * 伪装效果一分不扣；但这保证了隐身把自己锁死后，仍能从 root shell 把档位
+ * 改回来（ksud extension set 6 0），不必等下次开机。
+ */
+bool ksu_stealth_manager_hidden(void)
 {
     if (ksu_stealth_level() < KSU_STEALTH_HIDE_FLAG)
         return false;
 
-    /* root（ksud 与 su 会话）与管理器自己照常拿真实版本。 */
-    if (current_uid().val == 0)
-        return false;
-
-    if (is_manager())
-        return false;
-
-    return true;
+    return current_uid().val != 0;
 }
 
 bool ksu_stealth_probe_filtered(void)
@@ -153,14 +158,7 @@ bool ksu_stealth_probe_filtered(void)
     if (ksu_stealth_level() < KSU_STEALTH_HIDE_PROBE)
         return false;
 
-    /* root（ksud 与 su 会话）与管理器自己照常拿全量信息。 */
-    if (current_uid().val == 0)
-        return false;
-
-    if (is_manager())
-        return false;
-
-    return true;
+    return current_uid().val != 0;
 }
 
 static int stealth_get_value(u32 extension_id, u64 *value)

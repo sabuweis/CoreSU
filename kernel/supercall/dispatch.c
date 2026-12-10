@@ -61,7 +61,7 @@ static int do_get_info(void __user *arg)
     }
 #endif
 
-    if (is_manager()) {
+    if (is_manager() && !ksu_stealth_manager_hidden()) {
         cmd.flags |= KSU_GET_INFO_FLAG_MANAGER;
     }
     if (ksu_late_loaded) {
@@ -78,14 +78,8 @@ static int do_get_info(void __user *arg)
     cmd.uapi_version = KERNEL_SU_UAPI_VERSION;
     ksu_version_spoof_apply_info(&cmd);
 
-    /* 档位 1：非 root、非管理器的调用者拿不到版本指纹。
-     * 管理器自身永远看到真实版本，否则界面会退化到预览模式。 */
-    if (ksu_stealth_fingerprint_filtered()) {
-        cmd.version = 0;
-    }
-
     if (ksu_stealth_probe_filtered()) {
-        /* 隐身档位 2：非 root、非管理器调用者看到的是"没有 CoreSU 的内核"。 */
+        /* 隐身档位 2：非 root 调用者（含管理器自己）看到的是"没有 CoreSU 的内核"。 */
         memset(&cmd, 0, sizeof(cmd));
     }
 
@@ -108,7 +102,7 @@ static int do_get_info_legacy(void __user *arg)
     }
 #endif
 
-    if (is_manager()) {
+    if (is_manager() && !ksu_stealth_manager_hidden()) {
         cmd.flags |= KSU_GET_INFO_FLAG_MANAGER;
     }
     if (ksu_late_loaded) {
@@ -121,13 +115,8 @@ static int do_get_info_legacy(void __user *arg)
 
     ksu_version_spoof_apply_info_legacy(&cmd);
 
-    /* 档位 1：legacy 探针同样拿不到版本指纹。 */
-    if (ksu_stealth_fingerprint_filtered()) {
-        cmd.version = 0;
-    }
-
     if (ksu_stealth_probe_filtered()) {
-        /* 隐身档位 2：legacy 探针同样不能拿到指纹。 */
+        /* 隐身档位 2：legacy 探针同样对非 root 调用者不可见。 */
         memset(&cmd, 0, sizeof(cmd));
     }
 

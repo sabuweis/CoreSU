@@ -1986,7 +1986,7 @@
     <string name="dynamic_wallpaper_playback_speed">Playback speed</string>
     <string name="dynamic_wallpaper_playback_scope">Applies to every dynamic wallpaper</string>
     <string name="extension_stealth_title">Stealth</string>
-    <string name="extension_stealth_summary">Hide the manager flag and the kernel fingerprint</string>
+    <string name="extension_stealth_summary">Level 1 disguises the manager itself as not installed; level 2 also zeroes the whole probe reply for non-root callers</string>
     <string name="stealth_title">Stealth</string>
     <string name="stealth_section_level">Protection level</string>
     <string name="stealth_section_note">Notes</string>

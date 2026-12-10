@@ -1976,7 +1976,7 @@
     <string name="dynamic_wallpaper_playback_speed">播放速度</string>
     <string name="dynamic_wallpaper_playback_scope">对所有动态壁纸生效</string>
     <string name="extension_stealth_title">隐身</string>
-    <string name="extension_stealth_summary">隐藏管理器标志与内核指纹</string>
+    <string name="extension_stealth_summary">档位 1 让管理器自身也伪装成未安装；档位 2 再对非 root 抹掉整个探测应答</string>
     <string name="stealth_title">隐身</string>
     <string name="stealth_section_level">防护档位</string>
     <string name="stealth_section_note">说明</string>

@@ -21,13 +21,14 @@ u32 ksu_stealth_level(void);
 int ksu_stealth_set_level(u32 level);
 
 /*
- * dispatch 判定 1：当前调用者是否要拿到"没有版本指纹"的 GET_INFO。
- * 只对非 root、非管理器的调用者成立——管理器自己必须永远看到真相，
- * 否则它会把自己判成"未安装"，整界面退化成预览模式。
+ * dispatch 判定 1：是否对当前调用者隐瞒"我是管理器"。
+ * 档位 1 起对除 uid 0 以外的所有调用者成立，管理器自己也不豁免，于是
+ * 管理器界面伪装成"未安装"——这就是 CoreSU 原版的隐身行为。
+ * uid 0 豁免只为了留一条自救通道，不削弱伪装效果。
  */
-bool ksu_stealth_fingerprint_filtered(void);
+bool ksu_stealth_manager_hidden(void);
 
-/* dispatch 判定 2：当前调用者是否应拿到"无 KSU 指纹"的 GET_INFO。 */
+/* dispatch 判定 2：档位 2 起，当前调用者拿到"无 KSU 指纹"的 GET_INFO。 */
 bool ksu_stealth_probe_filtered(void);
 
 extern const struct ksu_extension_handler_ops ksu_extension_stealth_ops;
