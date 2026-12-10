@@ -173,6 +173,10 @@ internal fun StealthMiuix(s: StealthState, a: StealthActions) {
                     style = textStyles.body2,
                 )
                 Text(
+                    text = stringResource(R.string.stealth_code_current, s.code),
+                    style = textStyles.body2,
+                )
+                Text(
                     text = stringResource(R.string.stealth_code_summary),
                     style = textStyles.body2,
                     color = colorScheme.onSurfaceVariantSummary,

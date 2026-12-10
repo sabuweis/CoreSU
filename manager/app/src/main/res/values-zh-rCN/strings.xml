@@ -1976,7 +1976,7 @@
     <string name="dynamic_wallpaper_playback_speed">播放速度</string>
     <string name="dynamic_wallpaper_playback_scope">对所有动态壁纸生效</string>
     <string name="extension_stealth_title">隐身</string>
-    <string name="extension_stealth_summary">档位 1 让管理器自身也伪装成未安装；档位 2 再对非 root 抹掉整个探测应答</string>
+    <string name="extension_stealth_summary">档位 1：内核不再上报管理器标志，并拒绝管理器自身的 root 申请，界面彻底变成未安装；档位 2 再抹掉探测应答</string>
     <string name="stealth_title">隐身</string>
     <string name="stealth_section_level">防护档位</string>
     <string name="stealth_section_note">说明</string>
@@ -2002,7 +2002,8 @@
     <string name="stealth_icon_restore">重新显示桌面图标</string>
     <string name="stealth_section_code">救回密令</string>
     <string name="stealth_code_title">当前救回密令</string>
-    <string name="stealth_code_summary">存放在 /data/adb/ksu/stealth_code，权限 600、属主 root，普通应用读不到。拨 ##70707## 输入它即可恢复图标。</string>
+    <string name="stealth_code_current">当前生效的密令：%1$s</string>
+    <string name="stealth_code_summary">密令存在 App 私有存储里，隐身状态下照样能校验；同时镜像一份到 /data/adb/ksu/stealth_code（权限 600、属主 root）。拨 ##70707## 唤出输入框，输入上面这个密令即可恢复。</string>
     <string name="stealth_code_change">修改密令</string>
     <string name="stealth_code_hint">只填数字，最长 12 位</string>
     <string name="stealth_code_saved">救回密令已保存。</string>

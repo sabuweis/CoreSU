@@ -61,7 +61,7 @@ static int do_get_info(void __user *arg)
     }
 #endif
 
-    if (is_manager() && !ksu_stealth_manager_hidden()) {
+    if (is_manager() && !ksu_stealth_caller_hidden()) {
         cmd.flags |= KSU_GET_INFO_FLAG_MANAGER;
     }
     if (ksu_late_loaded) {
@@ -102,7 +102,7 @@ static int do_get_info_legacy(void __user *arg)
     }
 #endif
 
-    if (is_manager() && !ksu_stealth_manager_hidden()) {
+    if (is_manager() && !ksu_stealth_caller_hidden()) {
         cmd.flags |= KSU_GET_INFO_FLAG_MANAGER;
     }
     if (ksu_late_loaded) {

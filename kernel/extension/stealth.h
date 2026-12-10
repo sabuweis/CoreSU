@@ -21,12 +21,14 @@ u32 ksu_stealth_level(void);
 int ksu_stealth_set_level(u32 level);
 
 /*
- * dispatch 判定 1：是否对当前调用者隐瞒"我是管理器"。
- * 档位 1 起对除 uid 0 以外的所有调用者成立，管理器自己也不豁免，于是
- * 管理器界面伪装成"未安装"——这就是 CoreSU 原版的隐身行为。
- * uid 0 豁免只为了留一条自救通道，不削弱伪装效果。
+ * 隐身核心判定：对当前调用者，内核要不要装成"这台机器没有 root"。
+ * 档位 1 起对除 uid 0 以外的所有调用者成立，管理器自己也不豁免。
+ *
+ * 两处消费：dispatch.c 据此不再上报 MANAGER 位（界面伪装"未安装"），
+ * perm.c 的 allowed_for_su() 据此拒绝 GRANT_ROOT（App 连 su 都拿不到）。
+ * 两条合起来才是"完全没有 root 权限"，只做前者会退化成"预览模式"。
  */
-bool ksu_stealth_manager_hidden(void);
+bool ksu_stealth_caller_hidden(void);
 
 /* dispatch 判定 2：档位 2 起，当前调用者拿到"无 KSU 指纹"的 GET_INFO。 */
 bool ksu_stealth_probe_filtered(void);

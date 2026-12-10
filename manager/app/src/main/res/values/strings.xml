@@ -1986,7 +1986,7 @@
     <string name="dynamic_wallpaper_playback_speed">Playback speed</string>
     <string name="dynamic_wallpaper_playback_scope">Applies to every dynamic wallpaper</string>
     <string name="extension_stealth_title">Stealth</string>
-    <string name="extension_stealth_summary">Level 1 disguises the manager itself as not installed; level 2 also zeroes the whole probe reply for non-root callers</string>
+    <string name="extension_stealth_summary">Level 1 stops reporting the manager flag and refuses the manager\'s own root request, so the UI becomes a plain not-installed state; level 2 also zeroes the probe reply</string>
     <string name="stealth_title">Stealth</string>
     <string name="stealth_section_level">Protection level</string>
     <string name="stealth_section_note">Notes</string>
@@ -2012,7 +2012,8 @@
     <string name="stealth_icon_restore">Show the launcher icon again</string>
     <string name="stealth_section_code">Rescue code</string>
     <string name="stealth_code_title">Current rescue code</string>
-    <string name="stealth_code_summary">Kept in /data/adb/ksu/stealth_code with mode 600 and owner root, so ordinary apps cannot read it. Dial ##70707## to type it and bring the icon back.</string>
+    <string name="stealth_code_current">Code in effect: %1$s</string>
+    <string name="stealth_code_summary">Kept in the app\'s private storage, so it still verifies while stealth is on, and mirrored to /data/adb/ksu/stealth_code (mode 600, owner root). Dial ##70707## and type the code above to bring everything back.</string>
     <string name="stealth_code_change">Change code</string>
     <string name="stealth_code_hint">Digits only, up to 12</string>
     <string name="stealth_code_saved">Rescue code saved.</string>

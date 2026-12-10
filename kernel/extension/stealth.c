@@ -134,18 +134,25 @@ int ksu_stealth_set_level(u32 level)
 }
 
 /*
- * dispatch 判定 1：是否对这个调用者隐瞒"我是管理器"。
+ * 隐身档位的核心判定：**对当前这个调用者，内核要不要装成"这台机器没有 root"**。
+ * 有两处用到它，缺一不可：
  *
- * 这是 CoreSU 原版语义，也是隐身模式存在的全部理由：档位 1 起，内核在
- * GET_INFO 里不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App 于是认为
- * is_manager == false，整个界面伪装成"未安装"。管理器自己也在伪装范围内，
- * 不作豁免——豁免它等于让隐身半途而废。
+ *   1. supercall/dispatch.c —— 不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App
+ *      于是认为 is_manager == false，界面伪装成"未安装"。
+ *   2. supercall/perm.c 的 allowed_for_su() —— 连 GRANT_ROOT 一起拒。
+ *      只做第 1 条是不够的：is_manager 变 false 之后 App 的 su 依然成功，
+ *      rootAvailable() 仍为 true，界面就退化成"预览模式"（首页多一条警告卡片），
+ *      功能照旧能用 —— 那叫半隐身。把 root 也断了，App 才真正走"未安装"分支。
  *
- * 唯一豁免 uid 0（su 会话与 ksud CLI）。管理器 App 与管理器进程都不是 uid 0，
- * 伪装效果一分不扣；但这保证了隐身把自己锁死后，仍能从 root shell 把档位
- * 改回来（ksud extension set 6 0），不必等下次开机。
+ * 管理器自己也在伪装范围内，不作豁免：豁免它等于让隐身半途而废。
+ *
+ * 唯一豁免 uid 0（su 会话 / 真正的 root shell）。管理器 App 与管理器进程都不是
+ * uid 0，伪装效果一分不扣；但这保证隐身把自己锁死后仍能把档位改回来
+ * （ksud extension set 6 0），不必等下次开机。
+ *
+ * 注意 uid 0 之外都要挡 —— adb shell（uid 2000）不豁免。
  */
-bool ksu_stealth_manager_hidden(void)
+bool ksu_stealth_caller_hidden(void)
 {
     if (ksu_stealth_level() < KSU_STEALTH_HIDE_FLAG)
         return false;

@@ -91,6 +91,10 @@ fun StealthScreen() {
     var codeInput by remember { mutableStateOf("") }
     var savingCode by remember { mutableStateOf(false) }
 
+    // 当前生效的密令。UI 要把它显示出来，改密令时还要把它预填进输入框 ——
+    // 用户不该被逼着记一串自己设过的数字。
+    var currentCode by remember { mutableStateOf("") }
+
     val savedMsg = stringResource(R.string.stealth_saved)
     val unsupportedMsg = stringResource(R.string.stealth_unsupported)
     val loadFailedMsg = stringResource(R.string.stealth_load_failed)
@@ -101,6 +105,7 @@ fun StealthScreen() {
 
     LaunchedEffect(Unit) {
         iconHidden = StealthFlags.isIconHidden(context)
+        currentCode = withContext(Dispatchers.IO) { StealthCodes.effectiveCode() }
         val result = withContext(Dispatchers.IO) { Natives.stealthGetLevel() }
         loading = false
         when {
@@ -186,6 +191,7 @@ fun StealthScreen() {
             val ok = withContext(Dispatchers.IO) { StealthCodes.write(clean) }
             savingCode = false
             showCodeInput = false
+            if (ok) currentCode = clean
             failed = !ok
             feedback = if (ok) codeSavedMsg else codeFailedMsg
         }
@@ -200,6 +206,7 @@ fun StealthScreen() {
         feedback = feedback,
         failed = failed,
         iconHidden = iconHidden,
+        code = currentCode,
     )
     val actions = StealthActions(
         onBack = { navigator.pop() },
@@ -207,7 +214,8 @@ fun StealthScreen() {
         onApply = apply,
         onToggleIcon = toggleIcon,
         onChangeCode = {
-            codeInput = ""
+            // 预填上一次的密令，而不是空框：用户改密令时应当先看到现在是什么。
+            codeInput = currentCode
             showCodeInput = true
         },
     )
@@ -254,6 +262,7 @@ internal data class StealthState(
     val feedback: String? = null,
     val failed: Boolean = false,
     val iconHidden: Boolean = false,
+    val code: String = "",
 ) {
     val canApply: Boolean get() = supported && !loading && !busy && selected != level
 }
@@ -380,6 +389,10 @@ private fun StealthScreenMaterial(state: StealthState, actions: StealthActions) 
                 Text(
                     stringResource(R.string.stealth_code_title),
                     style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    stringResource(R.string.stealth_code_current, state.code),
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     stringResource(R.string.stealth_code_summary),
