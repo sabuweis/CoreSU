@@ -42,7 +42,7 @@
     <string name="reboot_to_apply">Uruchom ponownie, aby zastosować zmiany</string>
     <string name="module_magisk_conflict">Moduły są niedostępne z powodu konfliktu z Magiskiem!</string>
     <string name="home_learn_kernelsu">Poznaj CoreSU</string>
-    <string name="home_learn_kernelsu_url">https://github.com/PLACEHOLDER_OWNER/CoreSU#readme</string>
+    <string name="home_learn_kernelsu_url">https://github.com/sabuweis/CoreSU#readme</string>
     <string name="home_click_to_learn_kernelsu">Dowiedz się jak zainstalować CoreSU i jak korzystać z modułów.</string>
     <string name="home_support_title">Wesprzyj nas</string>
     <string name="home_support_content">CoreSU jest i zawsze będzie darmowy oraz otwarty. Niemniej jednak możesz nam pokazać, że Ci zależy, wysyłając darowiznę.</string>

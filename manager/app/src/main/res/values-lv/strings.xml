@@ -43,7 +43,7 @@
     <string name="send_log">Sūtīt žurnālus</string>
     <string name="reboot_to_apply">Restartējiet, lai stātos spēkā</string>
     <string name="home_learn_kernelsu">Uzzināt par CoreSU</string>
-    <string name="home_learn_kernelsu_url">https://github.com/PLACEHOLDER_OWNER/CoreSU#readme</string>
+    <string name="home_learn_kernelsu_url">https://github.com/sabuweis/CoreSU#readme</string>
     <string name="home_click_to_learn_kernelsu">Uzzināt, kā instalēt CoreSU un izmantot moduļus</string>
     <string name="home_support_title">Atbalsti mūs</string>
     <string name="about_source_code">Skatiet avota kodu vietnē %1$s<br/> Pievienojies mūsu %2$s kanālam</string>

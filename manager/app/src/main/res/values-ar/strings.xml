@@ -42,7 +42,7 @@
     <string name="reboot_to_apply">إعادة التشغيل لتطبيق التغييرات</string>
     <string name="module_magisk_conflict">الوحدات غير متاحة بسبب تعارضها مع Magisk!</string>
     <string name="home_learn_kernelsu">تعلم CoreSU</string>
-    <string name="home_learn_kernelsu_url">https://github.com/PLACEHOLDER_OWNER/CoreSU#readme</string>
+    <string name="home_learn_kernelsu_url">https://github.com/sabuweis/CoreSU#readme</string>
     <string name="home_click_to_learn_kernelsu">تعرف على كيفية تثبيت CoreSU واستخدام الإضافات</string>
     <string name="home_support_title">إدعمنا</string>
     <string name="home_support_content">CoreSU سيظل دائماً مجانياً ومفتوح المصدر. مع ذلك، يمكنك متى ما استطعت أن تظهر لنا أنك تهتم بالتبرع.</string>

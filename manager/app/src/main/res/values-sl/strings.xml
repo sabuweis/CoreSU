@@ -25,7 +25,7 @@
     <string name="module_author">Avtor</string>
     <string name="send_log">Prijavite dnevnik</string>
     <string name="home_learn_kernelsu">Naučite se CoreSU</string>
-    <string name="home_learn_kernelsu_url">https://github.com/PLACEHOLDER_OWNER/CoreSU#readme</string>
+    <string name="home_learn_kernelsu_url">https://github.com/sabuweis/CoreSU#readme</string>
     <string name="home_click_to_learn_kernelsu">Naučite se, kako namestiti CoreSU in uporabiti module</string>
     <string name="about_source_code">Glej odprto kodo na %1$s<br/>Pridružite se našem %2$s kanalu</string>
     <string name="profile_default">Privzeto</string>

@@ -178,9 +178,9 @@ MDIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 
 # ── CoreSU 版本与发布仓库 ─────────────────────────────────────────────
 # 换仓库只改这三行，或用命令行覆盖：make REPO_OWNER=me REPO_NAME=CoreSU
-REPO_OWNER  ?= PLACEHOLDER_OWNER
+REPO_OWNER  ?= sabuweis
 REPO_NAME   ?= CoreSU
-REPO_BRANCH ?= main
+REPO_BRANCH ?= CoreSU-SukiSU
 
 VERSION_BASE    := 30000
 VERSION_OFFSET  := 996

@@ -4,7 +4,6 @@ package com.sukisu.nova.data
  * CoreSU 项目的全部对外身份与地址，集中在此文件。
  *
  * 换仓库、换域名、换联系方式时只改这里，其余 UI / 更新器 / 关于页都会跟着走。
- * 以 `PLACEHOLDER_` 开头的值表示尚未提供，发布前必须替换。
  */
 object CoreSULinks {
     /** 项目署名。 */
@@ -20,7 +19,7 @@ object CoreSULinks {
     const val REPO_BASE_URL = "https://github.com"
 
     /** 仓库 owner（用户或组织）。 */
-    const val REPO_OWNER = "PLACEHOLDER_OWNER"
+    const val REPO_OWNER = "sabuweis"
 
     /** 仓库名。 */
     const val REPO_NAME = "CoreSU"
@@ -28,11 +27,11 @@ object CoreSULinks {
     /** 托管平台是否为 GitHub：决定 release API 走 api.github.com 还是站点的 /api/v1。 */
     const val IS_GITHUB = true
 
-    /** 社区/公告频道；未提供时留空，关于页会跳过该链接。 */
-    const val TELEGRAM_URL = "PLACEHOLDER_TELEGRAM"
+    /** 社区/公告频道；留空时关于页会跳过该链接。 */
+    const val TELEGRAM_URL = ""
 
-    /** 项目主页/文档站；未提供时留空。 */
-    const val WEBSITE_URL = "PLACEHOLDER_WEBSITE"
+    /** 项目主页/文档站；留空时关于页会跳过该链接。 */
+    const val WEBSITE_URL = ""
 
     /** `https://host/owner/repo` */
     val repoUrl: String
