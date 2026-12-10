@@ -34,6 +34,9 @@ object Natives {
     // 返回 >=0 为档位；-ENOENT(-2) 表示当前内核没有注册 stealth extension。
     external fun stealthGetLevel(): Int
     external fun stealthSetLevel(level: Int): Int
+    /** 丢掉进程内的 GET_INFO 缓存，下次 isManager/version 重新问内核。 */
+    external fun invalidateInfoCache()
+
     external fun stealthCodeGet(): String?
     external fun stealthCodeSet(code: String): Boolean
     external fun stealthCodeVerify(code: String): Boolean

@@ -483,6 +483,12 @@ Java_com_sukisu_nova_Natives_stealthSetLevel(JNIEnv *env, jobject, jint level) {
 }
 
 extern "C"
+JNIEXPORT void JNICALL
+Java_com_sukisu_nova_Natives_invalidateInfoCache(JNIEnv *, jobject) {
+    ksu_invalidate_info_cache();
+}
+
+extern "C"
 JNIEXPORT jstring JNICALL
 Java_com_sukisu_nova_Natives_stealthCodeGet(JNIEnv *env, jobject) {
     char buf[KSU_STEALTH_CODE_MAX] = {};

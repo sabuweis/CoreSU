@@ -13,6 +13,8 @@ import com.sukisu.nova.R
 import com.sukisu.nova.data.repository.SettingsRepositoryImpl
 import com.sukisu.nova.ui.MainActivity
 import com.sukisu.nova.ui.util.BuiltinAppIcons
+import com.sukisu.nova.ui.util.KsuCli
+import com.sukisu.nova.ui.util.relaunchInFreshProcess
 
 /**
  * 隐身暗门的第二步：输密令。
@@ -21,10 +23,14 @@ import com.sukisu.nova.ui.util.BuiltinAppIcons
  * 所以它只是唤起码，不是密钥。真正决定要不要恢复图标的是 [StealthCodes]
  * 存在 `/data/adb/ksu/stealth_code` 里的内容（root 600，普通 App 读不到）。
  *
- * 恢复动作是三件事一起做，缺一不可：
- *   1. 清 App 侧隐身标志（否则背景修复又会把图标藏回去）
- *   2. 内核档位归 0（隐身不只是藏图标）
- *   3. 重新启用 MainActivity + 选中的 alias
+ * 恢复动作四件事一起做，缺一不可：
+ *   1. 内核档位归 0（隐身不只是藏图标，GET_INFO 的 MANAGER 位和 GRANT_ROOT 都要放开）
+ *   2. 让 App 忘掉旧结论（invalidateInfoCache + 重建 root shell），否则进程里
+ *      还缓存着"我不是管理器/我没有 root"，界面照旧显示未安装
+ *   3. 清 App 侧隐身标志 + 恢复图标 alias
+ *   4. **整个进程重启**：native 侧缓存可以清，Compose/ViewModel 里已经算好的
+ *      状态清不干净，与其一个个刷新，不如让系统在几十毫秒后用全新进程拉起
+ *      MainActivity —— 这才是"输完密令就恢复"的可靠做法。
  */
 class StealthUnlockActivity : ComponentActivity() {
 
@@ -83,11 +89,18 @@ class StealthUnlockActivity : ComponentActivity() {
         restored = true
         val app = applicationContext
 
-        StealthFlags.setIconHidden(app, false)
-
+        // 1. 内核档位归 0：GEVENT_INFO 的 MANAGER 位恢复、GRANT_ROOT 放开。
         runCatching { Natives.stealthSetLevel(0) }
-            .onFailure { Log.w(TAG, "内核档位归零失败（可能没 root 或内核未注册扩展）", it) }
+            .onFailure { Log.w(TAG, "内核档位归零失败（内核未注册扩展或已不是管理器）", it) }
 
+        // 2. 丢掉进程内的旧结论。
+        runCatching { Natives.invalidateInfoCache() }
+            .onFailure { Log.w(TAG, "GET_INFO 缓存失效失败", it) }
+        runCatching { KsuCli.resetRootShells() }
+            .onFailure { Log.w(TAG, "重建 root shell 失败", it) }
+
+        // 3. App 侧标志与图标。
+        StealthFlags.setIconHidden(app, false)
         runCatching {
             val settings = SettingsRepositoryImpl()
             BuiltinAppIcons.setVisible(
@@ -99,15 +112,11 @@ class StealthUnlockActivity : ComponentActivity() {
         }.onFailure { Log.w(TAG, "恢复图标失败", it) }
 
         dialog?.dismiss()
-
         Toast.makeText(this, R.string.stealth_unlock_done, Toast.LENGTH_SHORT).show()
-        runCatching {
-            startActivity(
-                Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            )
-        }
-        finish()
+
+        // 4. 在本进程死掉之后用全新进程拉起 MainActivity（读到的是归零后的内核状态）。
+        finishAffinity()
+        relaunchInFreshProcess(app)
     }
 
     override fun onDestroy() {

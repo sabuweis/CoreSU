@@ -57,8 +57,22 @@ data class FlashResult(val code: Int, val err: String, val showReboot: Boolean, 
 }
 
 object KsuCli {
-    val SHELL: Shell = createRootShell()
-    val GLOBAL_MNT_SHELL: Shell = createRootShell(true)
+    /*
+     * 这两个 shell 是进程级单例：一旦建出来，isRoot 就是那一刻的答案，之后不会自己变。
+     * 隐身档位一变（开、关、救回），缓存的 isRoot 就是错的 —— rootAvailable() 会一直
+     * 说"有 root"，界面于是停在预览态；反过来关掉隐身之后它又一直说"没 root"，
+     * 看起来就像救回无效。所以档位变化后必须 resetRootShells() 重建。
+     */
+    var SHELL: Shell = createRootShell()
+        private set
+    var GLOBAL_MNT_SHELL: Shell = createRootShell(true)
+        private set
+
+    /** 丢弃缓存的 root shell，下次 getRootShell() 重新问内核要权限。 */
+    fun resetRootShells() {
+        SHELL = createRootShell()
+        GLOBAL_MNT_SHELL = createRootShell(true)
+    }
 }
 
 fun getRootShell(globalMnt: Boolean = false): Shell {

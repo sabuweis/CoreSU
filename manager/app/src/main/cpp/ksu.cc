@@ -87,6 +87,15 @@ struct ksu_get_info_cmd get_info() {
     return g_version;
 }
 
+/*
+ * GET_INFO 的结果是进程级静态缓存（g_version），而"是不是管理器""版本号"全从它来。
+ * 隐身档位一变，这个缓存就过期了：开了隐身界面还当自己是管理器，关掉了界面还当
+ * 自己没装。任何改变内核上报状态的操作之后都必须调一次这个函数。
+ */
+void ksu_invalidate_info_cache() {
+    memset(&g_version, 0, sizeof(g_version));
+}
+
 uint32_t get_kernel_uapi_version() {
     auto info = get_info();
     return info.uapi_version;

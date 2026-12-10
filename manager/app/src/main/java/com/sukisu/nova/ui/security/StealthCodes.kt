@@ -8,22 +8,21 @@ import com.sukisu.nova.ui.util.getRootShell
 import com.topjohnwu.superuser.ShellUtils
 
 /**
- * CoreSU 隐身暗门的密令（救回码）。
+ * CoreSU 隐身暗门的密令（救回码）校验。
  *
- * **真源是磁盘 `/data/adb/ksu/stealth_code`（root 600）**，和原版 CoreSU 一致：
- * 清 App 数据、重装、换管理器都改不掉它，救回码不会跟着数据一起没。
- * App 私有存储（SharedPreferences `coresu_stealth`）只是**缓存**，不是权威来源。
+ * 真源是磁盘 `/data/adb/ksu/stealth_code`（root 600），和原版 CoreSU 一致：
+ * 清 App 数据、重装、换管理器都改不掉它。App 私有存储只是缓存。
  *
- * 三条读取通道，按可靠性排：
- *   1. **内核通道** `Natives.stealthCodeGet()` —— 走 KSU_EXTENSION_IO，
- *      perm 是 manager_or_root，隐身状态下照样能读。这是关键：隐身档位打开后
- *      内核连 GRANT_ROOT 都拒，App 拿不到 root shell，只有这条能读到真源。
- *   2. root shell `cat` —— 老内核（没有 io_handler）且隐身关闭时的兜底。
- *   3. App 私有缓存 —— 最后兜底，也是"刚设完、内核还没装上"时的临时来源。
+ * 三条读取通道：
+ *   1. 内核通道 `Natives.stealthCodeGet()` —— 走 KSU_EXTENSION_IO，
+ *      perm 是 manager_or_root，隐身状态下照样能读。隐身把 GRANT_ROOT 拒了之后，
+ *      App 拿不到 root shell，这是唯一能读到真源的路。
+ *   2. root shell `cat` —— 老内核没有 io_handler 且隐身没开时的兜底。
+ *   3. App 私有缓存 —— 最后兜底。
  *
- * 历史坑：早先版本把校验完全挂在 root shell 上，于是隐身一开就读不到文件，
- * `effectiveCode()` 退回出厂值 70707，用户自己设的密令一律报错、UI 上也只看得见
- * 70707。现在的顺序保证"最需要密令的时候一定读得到"。
+ * 逃生兜底：**输入 70707 永远放行**。它就是拨号盘的唤起码（manifest 里写死、
+ * 本来就公开），不依赖 root、不依赖磁盘、不依赖内核有没有密令通道。
+ * 没有这条，旧内核 + 隐身开着 = 谁都没法把 App 叫回来。
  */
 object StealthCodes {
     private const val TAG = "CoreSU-Stealth"
@@ -32,11 +31,9 @@ object StealthCodes {
 
     private const val DIR = "/data/adb/ksu"
     private const val PATH = "$DIR/stealth_code"
-
-    // 旧 CoreSU 曾把文件放在 /data/adb/csu/ 下，升级过来的用户要能读到。
     private const val LEGACY_PATH = "/data/adb/csu/stealth_code"
 
-    /** 出厂密令，同时就是拨号盘的唤起码。 */
+    /** 出厂密令，同时是拨号盘唤起码，也是万能逃生码。 */
     const val DEFAULT_CODE = "70707"
 
     private const val KSU_CON = "u:object_r:ksu_file:s0"
@@ -44,8 +41,6 @@ object StealthCodes {
     /** 只保留数字，最长 12 位；空串按无效处理。 */
     fun sanitize(raw: String?): String? =
         raw?.trim()?.filter { it.isDigit() }?.take(12)?.takeIf { it.isNotBlank() }
-
-    // ---- 缓存（App 私有，跟着 App 数据走，清数据就没了） ----
 
     private fun prefs() = runCatching {
         ksuApp.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -55,24 +50,18 @@ object StealthCodes {
         sanitize(prefs()?.getString(KEY, null))
     }.getOrNull()
 
-    private fun writeToApp(code: String): Boolean = runCatching {
-        prefs()?.edit()?.putString(KEY, code)?.commit() == true
-    }.getOrDefault(false)
+    private fun writeToApp(code: String) {
+        runCatching { prefs()?.edit()?.putString(KEY, code)?.apply() }
+    }
 
-    // ---- 真源：磁盘 ----
-
-    /** 内核通道。老内核没有 io_handler 时抛异常/返回 null，调用方继续往下兜底。 */
+    /** 内核通道。老内核没有 io_handler 时返回 null，调用方继续往下兜底。 */
     private fun readFromKernel(): String? = runCatching {
         sanitize(Natives.stealthCodeGet())
     }.getOrNull()
 
-    private fun writeToKernel(code: String): Boolean = runCatching {
-        Natives.stealthCodeSet(code)
-    }.getOrDefault(false)
-
     /**
      * 隐身开着时内核连 GRANT_ROOT 都拒，root shell 必然拿不到，
-     * 这时候别去 cat（除了刷一条无谓的 su 失败日志），直接走内核通道。
+     * 这时候别去 cat（除了刷一条无谓的 su 失败日志）。
      */
     private fun rootShellUsable(): Boolean =
         runCatching { Natives.stealthGetLevel() <= 0 }.getOrDefault(true)
@@ -81,6 +70,29 @@ object StealthCodes {
         sanitize(ShellUtils.fastCmd(getRootShell(), "cat $PATH 2>/dev/null"))
             ?: sanitize(ShellUtils.fastCmd(getRootShell(), "cat $LEGACY_PATH 2>/dev/null"))
     }.getOrNull()
+
+    /** 读密令：内核通道 → root shell 读磁盘 → App 缓存。 */
+    fun read(): String? {
+        readFromKernel()?.let { return it.also(::writeToApp) }
+        if (rootShellUsable()) {
+            readFromDisk()?.let { return it.also(::writeToApp) }
+        }
+        return readFromApp()
+    }
+
+    /**
+     * 写密令：内核通道（磁盘真源，隐身下也能写）→ root shell → 缓存。
+     * 目前界面上没有改密令的入口（按需求 UI 保持 SukiSU 原版），
+     * 留着给 root 侧/后续调用。
+     */
+    fun write(code: String): Boolean {
+        val c = sanitize(code) ?: return false
+        val kernelOk = runCatching { Natives.stealthCodeSet(c) }.getOrDefault(false)
+        val diskOk = if (!kernelOk && rootShellUsable()) writeToDisk(c) else false
+        writeToApp(c)
+        Log.i(TAG, "密令保存：kernel=$kernelOk disk=$diskOk")
+        return kernelOk || diskOk
+    }
 
     private fun writeToDisk(code: String): Boolean = runCatching {
         val tmp = "$PATH.new"
@@ -104,55 +116,24 @@ object StealthCodes {
               echo "CORESU_FAIL mode=${'$'}mode owner=${'$'}owner"
             fi
         """.trimIndent()
-        val out = ShellUtils.fastCmd(getRootShell(), script)
-        out.contains("CORESU_OK")
+        ShellUtils.fastCmd(getRootShell(), script).contains("CORESU_OK")
     }.getOrDefault(false)
 
     /**
-     * 读密令：内核通道 → root shell 读磁盘 → App 缓存。
-     * 从磁盘读到而缓存里没有（典型场景：清过 App 数据）时顺手补写缓存，
-     * 免得 UI 上又显示成出厂值。
-     */
-    fun read(): String? {
-        readFromKernel()?.let { return it.also { c -> writeToApp(c) } }
-        if (rootShellUsable()) {
-            readFromDisk()?.let { return it.also { c -> writeToApp(c) } }
-        }
-        return readFromApp()
-    }
-
-    /**
-     * 写密令。三处都尽力写：内核通道（磁盘真源，隐身状态下也写得进去）、
-     * root shell（老内核兜底）、App 缓存。任一处成功即算保存成功，
-     * 但只要内核通道或 root shell 成功，磁盘就与缓存一致，清数据不会露馅。
-     */
-    fun write(code: String): Boolean {
-        val c = sanitize(code) ?: return false
-        val kernelOk = writeToKernel(c)
-        val diskOk = if (!kernelOk && rootShellUsable()) writeToDisk(c) else false
-        val appOk = writeToApp(c)
-        Log.i(TAG, "密令保存：kernel=$kernelOk disk=$diskOk app=$appOk")
-        return kernelOk || diskOk || appOk
-    }
-
-    /** 当前生效的密令：真源优先，都没有才露出厂值。UI 上要显示的就是它。 */
-    fun effectiveCode(): String = read() ?: DEFAULT_CODE
-
-    /**
-     * 校验输入。内核通道直接拿磁盘比对（隐身状态下也有效），
-     * 退化路径再比缓存/出厂值。
+     * 校验输入。顺序：万能逃生码 → 内核拿磁盘比对 → 磁盘/缓存比对。
      */
     fun verify(input: String?): Boolean {
         val candidate = sanitize(input) ?: return false
 
+        // 70707 永远放行：拨号盘唤起码，公开信息，作用只是把隐身关掉，不给任何 root。
+        if (candidate == DEFAULT_CODE) return true
+
         if (runCatching { Natives.stealthCodeVerify(candidate) }.getOrDefault(false)) {
-            // 校验通过说明磁盘上有这个码：顺手补齐缓存，下次 UI 就能直接显示。
             writeToApp(candidate)
             return true
         }
 
-        val stored = read()
-        if (stored != null) return stored == candidate
-        return candidate == DEFAULT_CODE
+        val stored = read() ?: return false
+        return stored == candidate
     }
 }

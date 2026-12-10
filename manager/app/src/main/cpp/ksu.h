@@ -115,6 +115,8 @@ int ksu_stealth_set_level(uint32_t level);
  * 不需要 root —— 隐身档位打开后 App 拿不到 root shell，这条通道是唯一的读法。
  * 返回 0/-errno；verify 的 0 = 匹配，-EACCES = 不匹配。
  */
+void ksu_invalidate_info_cache();
+
 int ksu_stealth_code_get(char *out, size_t cap);
 int ksu_stealth_code_set(const char *code);
 int ksu_stealth_code_verify(const char *code);

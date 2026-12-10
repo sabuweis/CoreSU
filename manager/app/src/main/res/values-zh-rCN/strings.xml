@@ -2001,15 +2001,8 @@
     <string name="stealth_icon_restore_done">桌面图标已恢复。</string>
     <string name="stealth_icon_restore">重新显示桌面图标</string>
     <string name="stealth_section_code">救回密令</string>
-    <string name="stealth_code_title">当前救回密令</string>
-    <string name="stealth_code_current">当前生效的密令：%1$s</string>
-    <string name="stealth_code_summary">密令存在 /data/adb/ksu/stealth_code（权限 600、属主 root），由内核直接读写和校验，所以清掉 App 数据也不会丢、不会退回出厂值 70707。拨 ##70707## 唤出输入框，输入上面这个密令即可恢复。</string>
-    <string name="stealth_code_change">修改密令</string>
-    <string name="stealth_code_hint">只填数字，最长 12 位</string>
-    <string name="stealth_code_saved">救回密令已保存。</string>
-    <string name="stealth_code_failed">写入 /data/adb/ksu/stealth_code 失败。</string>
     <string name="stealth_unlock_title">恢复 CoreSU</string>
-    <string name="stealth_unlock_message">输入救回密令以恢复桌面图标。</string>
+    <string name="stealth_unlock_message">输入救回密令，关闭隐身并恢复图标。出厂密令 70707 始终可用。</string>
     <string name="stealth_unlock_hint">救回密令</string>
     <string name="stealth_unlock_wrong">密令错误。</string>
     <string name="stealth_unlock_too_many">尝试次数过多，请重新拨 ##70707##。</string>
