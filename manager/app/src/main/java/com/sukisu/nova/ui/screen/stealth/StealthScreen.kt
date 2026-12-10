@@ -56,7 +56,6 @@ import com.sukisu.nova.ui.theme.Typography
 import com.sukisu.nova.ui.theme.animateAsState
 import com.sukisu.nova.ui.theme.backgroundAwareColor
 import com.sukisu.nova.ui.theme.rememberKernelSUColorScheme
-import com.sukisu.nova.ui.security.StealthCodes
 import com.sukisu.nova.ui.util.KsuCli
 import com.sukisu.nova.ui.util.relaunchInFreshProcess
 import kotlinx.coroutines.Dispatchers
@@ -138,9 +137,8 @@ fun StealthScreen() {
                 failed = false
                 feedback = savedMsg
                 if (identityChanged) {
-                    // 开隐身前把磁盘密令读进 App 缓存：暗门在完全没 root 的环境里
-                    // 也要能验证自定义密令（70707 永远兜底）。
-                    if (selected != 0) withContext(Dispatchers.IO) { runCatching { StealthCodes.read() } }
+                    // 开关跨过 0 边界后，进程里所有"我是管理器/我有 root"的结论都作废，
+                    // 用全新进程重来，别在旧状态上打补丁。
                     Natives.invalidateInfoCache()
                     KsuCli.resetRootShells()
                     relaunchInFreshProcess(appContext)

@@ -124,9 +124,10 @@ object BuiltinAppIcons {
      *
      * `visible = true` 等价于 [apply]，按 [icon] 恢复成正常的多入口状态。
      *
-     * 重要：`visible = false` 之后 App **只能靠拨号盘密令重新唤醒**
-     * （见 StealthReceiver / StealthUnlockActivity）。没有装暗门时不要调用，
-     * 否则除了重装 APK 没有任何办法把图标叫回来。
+     * 注意：`visible = false` 之后 App 就再没有任何桌面入口。CoreSU 现在是彻底
+     * 内核层的隐身（只撤回 GET_INFO 上报 + 拒掉管理器自己的 root），桌面图标
+     * 从不隐藏，所以这里只有 `visible = true` 一条路径在用；`false` 保留给
+     * 自定义图标包重建入口时使用。
      */
     fun setVisible(
         context: Context,

@@ -262,29 +262,6 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
-        <!--
-            CoreSU 隐身暗门。
-            拨号盘 ##70707## → StealthReceiver → StealthUnlockActivity（透明，输密令）
-            70707 只是唤起码（写死在 manifest 改不了，也不是秘密）；
-            真正的密钥在 /data/adb/ksu/stealth_code，root 600，普通 App 读不到。
-            没有这个暗门，一旦隐藏图标就没有任何办法把 App 叫回来。
-        -->
-        <activity
-            android:name=".ui.security.StealthUnlockActivity"
-            android:excludeFromRecents="true"
-            android:exported="true"
-            android:launchMode="singleInstance"
-            android:noHistory="true"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-        <receiver
-            android:name=".ui.security.StealthReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SECRET_CODE" />
-                <data android:host="70707" android:scheme="android_secret_code" />
-            </intent-filter>
-        </receiver>
 
         <activity
             android:name=".ui.webui.WebUIActivity"
