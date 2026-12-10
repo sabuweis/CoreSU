@@ -24,7 +24,7 @@ import com.sukisu.nova.ui.util.relaunchInFreshProcess
  * 存在 `/data/adb/ksu/stealth_code` 里的内容（root 600，普通 App 读不到）。
  *
  * 恢复动作四件事一起做，缺一不可：
- *   1. 内核档位归 0（隐身不只是藏图标，GET_INFO 的 MANAGER 位和 GRANT_ROOT 都要放开）
+ *   1. 内核档位归 0（隐身不只是藏图标：GET_INFO 要重新上报 MANAGER 位）
  *   2. 让 App 忘掉旧结论（invalidateInfoCache + 重建 root shell），否则进程里
  *      还缓存着"我不是管理器/我没有 root"，界面照旧显示未安装
  *   3. 清 App 侧隐身标志 + 恢复图标 alias
@@ -89,7 +89,7 @@ class StealthUnlockActivity : ComponentActivity() {
         restored = true
         val app = applicationContext
 
-        // 1. 内核档位归 0：GEVENT_INFO 的 MANAGER 位恢复、GRANT_ROOT 放开。
+        // 1. 内核档位归 0：GET_INFO 重新上报 MANAGER 位，管理器重新认得自己。
         runCatching { Natives.stealthSetLevel(0) }
             .onFailure { Log.w(TAG, "内核档位归零失败（内核未注册扩展或已不是管理器）", it) }
 

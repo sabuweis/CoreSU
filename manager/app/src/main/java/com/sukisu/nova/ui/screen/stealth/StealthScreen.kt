@@ -116,9 +116,8 @@ fun StealthScreen() {
                 failed = false
                 feedback = savedMsg
                 if (identityChanged) {
-                    // 开隐身之前先把磁盘上的密令读进 App 缓存：开完之后内核会拒掉
-                    // GRANT_ROOT，root shell 用不了，读不到 /data/adb/ksu/stealth_code。
-                    // 缓存下来，隐身开着时自定义密令照样能验证（70707 永远兜底）。
+                    // 开隐身前把磁盘密令读进 App 缓存：暗门在完全没 root 的环境里
+                    // 也要能验证自定义密令（70707 永远兜底）。
                     if (selected != 0) withContext(Dispatchers.IO) { runCatching { StealthCodes.read() } }
                     Natives.invalidateInfoCache()
                     KsuCli.resetRootShells()

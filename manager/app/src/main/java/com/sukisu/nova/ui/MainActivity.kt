@@ -222,22 +222,6 @@ class MainActivity : ComponentActivity() {
             val selectedMainPage by viewModel.selectedMainPage.collectAsStateWithLifecycle()
             val appSettings = uiState.appSettings
             val uiMode = uiState.uiMode
-
-            /*
-             * 隐身开着的时候，内核不再把本 App 认成管理器（GET_INFO 不上报 MANAGER，
-             * 连 GRANT_ROOT 都拒）。这里就是"内核告诉管理器"的唯一判据：
-             * 每次回到前台重新问一遍内核，非管理器就整页换成安装引导 ——
-             * 底栏、模块、超级用户、设置全都不出现，和原版 CoreSU 的未安装形态一致。
-             *
-             * 注意 GET_INFO 在 native 侧是进程级静态缓存，档位变化后必须 invalidateInfoCache()，
-             * 否则界面会停在"我还是管理器"（开了隐身还显示全部 UI）或"我没装"
-             * （关掉隐身仍显示未安装）的旧状态里。
-             */
-            var kernelIsManager by remember { mutableStateOf(Natives.isManager) }
-            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-                Natives.invalidateInfoCache()
-                kernelIsManager = Natives.isManager
-            }
             val darkMode = appSettings.colorMode.isDark || (appSettings.colorMode.isSystem && isSystemInDarkTheme())
 
             // Pick up launcher wallpaper changes while the "use system wallpaper" option is on.
@@ -413,16 +397,11 @@ class MainActivity : ComponentActivity() {
                     val scriptRunSwipeDismiss = if (scriptRunBackEnabled) swipeDismiss else NavSwipeDirection.None
                     val kernelFlashSwipeDismiss = if (kernelFlashBackEnabled) swipeDismiss else NavSwipeDirection.None
                     val mainScreenEntry = @Composable {
-                        if (!kernelIsManager) {
-                            // 隐身生效 / 本 App 不是管理器：整页替换，不进入主界面。
-                            InstallScreen()
-                        } else {
-                            MainScreen(
-                                initialPage = selectedMainPage,
-                                pagerInterceptionMode = uiState.pagerInterceptionMode,
-                                onPageChanged = viewModel::setSelectedMainPage,
-                            )
-                        }
+                        MainScreen(
+                            initialPage = selectedMainPage,
+                            pagerInterceptionMode = uiState.pagerInterceptionMode,
+                            onPageChanged = viewModel::setSelectedMainPage,
+                        )
                     }
 
                     val navDisplay = @Composable {

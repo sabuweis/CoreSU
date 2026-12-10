@@ -15,10 +15,12 @@ import com.topjohnwu.superuser.ShellUtils
  *
  * 三条读取通道：
  *   1. 内核通道 `Natives.stealthCodeGet()` —— 走 KSU_EXTENSION_IO，
- *      perm 是 manager_or_root，隐身状态下照样能读。隐身把 GRANT_ROOT 拒了之后，
- *      App 拿不到 root shell，这是唯一能读到真源的路。
- *   2. root shell `cat` —— 老内核没有 io_handler 且隐身没开时的兜底。
+ *      perm 是 manager_or_root，隐身状态下照样能读。
+ *   2. root shell `cat` —— 老内核没有 io_handler 时的兜底。
  *   3. App 私有缓存 —— 最后兜底。
+ *
+ * 隐身只改内核的上报内容，不拦 su，所以第 2 条在隐身开着时同样可用
+ * （与原版 CoreSU 一致：管理器的 root 从来没被断过，界面怎么显示由它自己判断）。
  *
  * 逃生兜底：**输入 70707 永远放行**。它就是拨号盘的唤起码（manifest 里写死、
  * 本来就公开），不依赖 root、不依赖磁盘、不依赖内核有没有密令通道。
@@ -59,13 +61,6 @@ object StealthCodes {
         sanitize(Natives.stealthCodeGet())
     }.getOrNull()
 
-    /**
-     * 隐身开着时内核连 GRANT_ROOT 都拒，root shell 必然拿不到，
-     * 这时候别去 cat（除了刷一条无谓的 su 失败日志）。
-     */
-    private fun rootShellUsable(): Boolean =
-        runCatching { Natives.stealthGetLevel() <= 0 }.getOrDefault(true)
-
     private fun readFromDisk(): String? = runCatching {
         sanitize(ShellUtils.fastCmd(getRootShell(), "cat $PATH 2>/dev/null"))
             ?: sanitize(ShellUtils.fastCmd(getRootShell(), "cat $LEGACY_PATH 2>/dev/null"))
@@ -74,9 +69,7 @@ object StealthCodes {
     /** 读密令：内核通道 → root shell 读磁盘 → App 缓存。 */
     fun read(): String? {
         readFromKernel()?.let { return it.also(::writeToApp) }
-        if (rootShellUsable()) {
-            readFromDisk()?.let { return it.also(::writeToApp) }
-        }
+        readFromDisk()?.let { return it.also(::writeToApp) }
         return readFromApp()
     }
 
@@ -88,7 +81,7 @@ object StealthCodes {
     fun write(code: String): Boolean {
         val c = sanitize(code) ?: return false
         val kernelOk = runCatching { Natives.stealthCodeSet(c) }.getOrDefault(false)
-        val diskOk = if (!kernelOk && rootShellUsable()) writeToDisk(c) else false
+        val diskOk = if (!kernelOk) writeToDisk(c) else false
         writeToApp(c)
         Log.i(TAG, "密令保存：kernel=$kernelOk disk=$diskOk")
         return kernelOk || diskOk

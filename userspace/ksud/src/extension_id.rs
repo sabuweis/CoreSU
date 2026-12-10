@@ -153,7 +153,7 @@ impl ExtensionId {
                 "Configure hide-mount, spoof uname, redirect-open, kstat and other low-level kernel tricks. Requires the SuSFS kernel module to be installed."
             }
             Self::Stealth => {
-                "CoreSU stealth level. 0 off; 1 stops reporting the manager flag AND refuses GRANT_ROOT for every caller except uid 0, so the manager has no root at all and its UI really shows 'not installed' (hiding only the flag would leave it in preview mode); 2 additionally answers non-root callers with an all-zero GET_INFO. uid 0 is exempt only so that a self-locked manager can always be recovered from a real root shell. Persisted to /data/adb/ksu/stealth and restored at boot. The rescue code lives in /data/adb/ksu/stealth_code and is read, written and verified by the kernel through KSU_EXTENSION_IO, so it keeps working while stealth is on and survives clearing the manager app data."
+                "CoreSU stealth level. 0 off; 1 stops reporting the manager flag, so the manager's own is_manager resolution comes back false and its UI falls into its not-installed state by itself. 2 additionally answers non-root callers with an all-zero GET_INFO. It only changes what the kernel reports: su is untouched and no UI code is involved, exactly like the original CoreSU. uid 0 is exempt so a real root shell always sees the truth. Persisted to /data/adb/ksu/stealth and restored at boot. The rescue code lives in /data/adb/ksu/stealth_code and is read, written and verified by the kernel through KSU_EXTENSION_IO, so it keeps working while stealth is on and survives clearing the manager app data."
             }
         }
     }
