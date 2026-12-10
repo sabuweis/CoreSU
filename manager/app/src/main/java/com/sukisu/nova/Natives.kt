@@ -34,6 +34,9 @@ object Natives {
     // 返回 >=0 为档位；-ENOENT(-2) 表示当前内核没有注册 stealth extension。
     external fun stealthGetLevel(): Int
     external fun stealthSetLevel(level: Int): Int
+    external fun stealthCodeGet(): String?
+    external fun stealthCodeSet(code: String): Boolean
+    external fun stealthCodeVerify(code: String): Boolean
     const val MINIMAL_SUPPORTED_KERNEL_FULL = "v3.0.0"
 
     // 12040: Support disable sucompat mode

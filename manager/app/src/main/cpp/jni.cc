@@ -8,6 +8,7 @@
 
 #include <android/log.h>
 #include <cstring>
+#include <string>
 
 #include "ksu.h"
 #include "logging.h"
@@ -479,4 +480,37 @@ extern "C"
 JNIEXPORT jint JNICALL
 Java_com_sukisu_nova_Natives_stealthSetLevel(JNIEnv *env, jobject, jint level) {
     return static_cast<jint>(ksu_stealth_set_level(static_cast<uint32_t>(level)));
+}
+
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_com_sukisu_nova_Natives_stealthCodeGet(JNIEnv *env, jobject) {
+    char buf[KSU_STEALTH_CODE_MAX] = {};
+    if (ksu_stealth_code_get(buf, sizeof(buf)) < 0) return nullptr;
+    return env->NewStringUTF(buf);
+}
+
+static std::string jstringToUtf8(JNIEnv *env, jstring s) {
+    if (!s) return {};
+    const char *chars = env->GetStringUTFChars(s, nullptr);
+    if (!chars) return {};
+    std::string out(chars);
+    env->ReleaseStringUTFChars(s, chars);
+    return out;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_sukisu_nova_Natives_stealthCodeSet(JNIEnv *env, jobject, jstring code) {
+    std::string s = jstringToUtf8(env, code);
+    if (s.empty()) return JNI_FALSE;
+    return ksu_stealth_code_set(s.c_str()) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_sukisu_nova_Natives_stealthCodeVerify(JNIEnv *env, jobject, jstring code) {
+    std::string s = jstringToUtf8(env, code);
+    if (s.empty()) return JNI_FALSE;
+    return ksu_stealth_code_verify(s.c_str()) == 0 ? JNI_TRUE : JNI_FALSE;
 }

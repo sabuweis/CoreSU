@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "uapi/ksu.h"
+#include "uapi/stealth.h"
 
 uint32_t get_kernel_uapi_version();
 
@@ -108,5 +109,14 @@ inline std::pair<int, int> legacy_get_info() {
 // CoreSU 隐身档位（KSU_EXTENSION_STEALTH）
 int ksu_stealth_get_level();
 int ksu_stealth_set_level(uint32_t level);
+
+/*
+ * 密令（救回码）。真源是 /data/adb/ksu/stealth_code，经内核 io_handler 读写，
+ * 不需要 root —— 隐身档位打开后 App 拿不到 root shell，这条通道是唯一的读法。
+ * 返回 0/-errno；verify 的 0 = 匹配，-EACCES = 不匹配。
+ */
+int ksu_stealth_code_get(char *out, size_t cap);
+int ksu_stealth_code_set(const char *code);
+int ksu_stealth_code_verify(const char *code);
 
 #endif //KERNELSU_KSU_H

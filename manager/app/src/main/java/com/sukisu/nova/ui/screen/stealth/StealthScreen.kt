@@ -188,10 +188,14 @@ fun StealthScreen() {
         }
         savingCode = true
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { StealthCodes.write(clean) }
+            val written = withContext(Dispatchers.IO) { StealthCodes.write(clean) }
+            // 写完回读真源：磁盘没写进去的话，这里显示的必须还是老密令，
+            // 不能拿"用户以为设成了"的新值糊弄他 —— 拨号盘校验的是磁盘。
+            val effective = withContext(Dispatchers.IO) { StealthCodes.effectiveCode() }
             savingCode = false
             showCodeInput = false
-            if (ok) currentCode = clean
+            currentCode = effective
+            val ok = written && effective == clean
             failed = !ok
             feedback = if (ok) codeSavedMsg else codeFailedMsg
         }

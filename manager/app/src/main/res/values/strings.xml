@@ -2013,11 +2013,11 @@
     <string name="stealth_section_code">Rescue code</string>
     <string name="stealth_code_title">Current rescue code</string>
     <string name="stealth_code_current">Code in effect: %1$s</string>
-    <string name="stealth_code_summary">Kept in the app\'s private storage, so it still verifies while stealth is on, and mirrored to /data/adb/ksu/stealth_code (mode 600, owner root). Dial ##70707## and type the code above to bring everything back.</string>
+    <string name="stealth_code_summary">The code lives in /data/adb/ksu/stealth_code (mode 600, owner root) and the kernel reads and verifies it directly, so clearing the app\'s data cannot lose it or reset it to the factory 70707. Dial ##70707## and type the code above to bring everything back.</string>
     <string name="stealth_code_change">Change code</string>
     <string name="stealth_code_hint">Digits only, up to 12</string>
     <string name="stealth_code_saved">Rescue code saved.</string>
-    <string name="stealth_code_failed">Could not write the rescue code. Root is required.</string>
+    <string name="stealth_code_failed">Could not write the rescue code to /data/adb/ksu/stealth_code.</string>
     <string name="stealth_unlock_title">Restore CoreSU</string>
     <string name="stealth_unlock_message">Enter the rescue code to bring the icon back.</string>
     <string name="stealth_unlock_hint">Rescue code</string>

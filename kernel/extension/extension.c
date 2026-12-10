@@ -584,6 +584,7 @@ void __init ksu_extension_register_all(void)
          */
         .caps = KSU_EXTENSION_FLAG_STICKY | KSU_EXTENSION_FLAG_PERSIST,
         .ops = &ksu_extension_stealth_ops,
+        .io_handler = ksu_extension_stealth_io,
         .wipe = ksu_stealth_wipe,
     };
 

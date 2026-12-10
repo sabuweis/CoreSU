@@ -296,6 +296,57 @@ int ksu_stealth_set_level(uint32_t level) {
     return ksu_extension_call(&cmd);
 }
 
+static int ksu_stealth_code_call(struct ksu_stealth_code_cmd *c)
+{
+    struct ksu_extension_cmd ec = {};
+    ec.id = KSU_EXTENSION_STEALTH;
+    ec.op = KSU_EXTENSION_IO;
+    ec.user_ptr = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(c));
+    return ksu_extension_call(&ec);
+}
+
+int ksu_stealth_code_get(char *out, size_t cap)
+{
+    struct ksu_stealth_code_cmd c = {};
+    size_t len;
+
+    if (!out || cap < 2) return -EINVAL;
+
+    c.op = KSU_STEALTH_CODE_GET;
+    int ret = ksu_stealth_code_call(&c);
+    if (ret) return ret;
+
+    len = c.len < sizeof(c.code) ? c.len : sizeof(c.code) - 1;
+    if (len == 0 || len >= cap) return -ENOSPC;
+    memcpy(out, c.code, len);
+    out[len] = '\0';
+    return static_cast<int>(len);
+}
+
+int ksu_stealth_code_set(const char *code)
+{
+    struct ksu_stealth_code_cmd c = {};
+
+    if (!code) return -EINVAL;
+
+    c.op = KSU_STEALTH_CODE_SET;
+    c.len = static_cast<uint32_t>(strnlen(code, sizeof(c.code)));
+    memcpy(c.code, code, c.len);
+    return ksu_stealth_code_call(&c);
+}
+
+int ksu_stealth_code_verify(const char *code)
+{
+    struct ksu_stealth_code_cmd c = {};
+
+    if (!code) return -EINVAL;
+
+    c.op = KSU_STEALTH_CODE_VERIFY;
+    c.len = static_cast<uint32_t>(strnlen(code, sizeof(c.code)));
+    memcpy(c.code, code, c.len);
+    return ksu_stealth_code_call(&c);
+}
+
 int ksu_set_spoof_cpu(const struct ksu_set_spoof_cpu_cmd *cmd) {
     if (!cmd) return -EINVAL;
     struct ksu_extension_cmd ec = {};
