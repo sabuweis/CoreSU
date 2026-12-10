@@ -36,10 +36,6 @@ object Natives {
     external fun stealthSetLevel(level: Int): Int
     /** 丢掉进程内的 GET_INFO 缓存，下次 isManager/version 重新问内核。 */
     external fun invalidateInfoCache()
-
-    external fun stealthCodeGet(): String?
-    external fun stealthCodeSet(code: String): Boolean
-    external fun stealthCodeVerify(code: String): Boolean
     const val MINIMAL_SUPPORTED_KERNEL_FULL = "v3.0.0"
 
     // 12040: Support disable sucompat mode

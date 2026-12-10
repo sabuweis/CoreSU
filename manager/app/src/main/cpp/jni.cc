@@ -468,7 +468,7 @@ Java_com_sukisu_nova_Natives_getHookType(JNIEnv *env, jobject) {
     return nullptr;
 }
 
-// CoreSU 隐身档位：0 关闭 / 1 隐藏管理器标志 / 2 隐藏指纹
+// CoreSU 隐身档位：0 关闭 / 1 打开（管理器既看不到标志、也拿不到 root）
 // 返回 >=0 为当前档位，负值为 errno（-ENOENT 表示内核没注册该 extension）。
 extern "C"
 JNIEXPORT jint JNICALL
@@ -488,35 +488,3 @@ Java_com_sukisu_nova_Natives_invalidateInfoCache(JNIEnv *, jobject) {
     ksu_invalidate_info_cache();
 }
 
-extern "C"
-JNIEXPORT jstring JNICALL
-Java_com_sukisu_nova_Natives_stealthCodeGet(JNIEnv *env, jobject) {
-    char buf[KSU_STEALTH_CODE_MAX] = {};
-    if (ksu_stealth_code_get(buf, sizeof(buf)) < 0) return nullptr;
-    return env->NewStringUTF(buf);
-}
-
-static std::string jstringToUtf8(JNIEnv *env, jstring s) {
-    if (!s) return {};
-    const char *chars = env->GetStringUTFChars(s, nullptr);
-    if (!chars) return {};
-    std::string out(chars);
-    env->ReleaseStringUTFChars(s, chars);
-    return out;
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_com_sukisu_nova_Natives_stealthCodeSet(JNIEnv *env, jobject, jstring code) {
-    std::string s = jstringToUtf8(env, code);
-    if (s.empty()) return JNI_FALSE;
-    return ksu_stealth_code_set(s.c_str()) == 0 ? JNI_TRUE : JNI_FALSE;
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_com_sukisu_nova_Natives_stealthCodeVerify(JNIEnv *env, jobject, jstring code) {
-    std::string s = jstringToUtf8(env, code);
-    if (s.empty()) return JNI_FALSE;
-    return ksu_stealth_code_verify(s.c_str()) == 0 ? JNI_TRUE : JNI_FALSE;
-}

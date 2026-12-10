@@ -7,6 +7,19 @@
 #define KSU_INVALID_APPID -1
 #define KSU_PER_USER_RANGE 100000
 
+/*
+ * 隐身（extension 6，value >= 1）打开时，内核对除 uid 0 以外的调用者一律不认
+ * "管理器"这个身份：is_manager() 直接为 false。
+ *
+ * 这一句就把整个权限面对 App 关上了 —— 15 个 manager_or_root ioctl、2 个
+ * only_manager、GRANT_ROOT 全部失效，它就等于一个还没拿到 root 的普通 App：
+ * 读不到内核版本/UAPI、列不出模块、拿不到 su、连隐身开关本身也读不出来。
+ * 不需要任何 UI 掩饰，也不需要 App 配合。
+ *
+ * uid 0 例外，root shell 始终能用 `ksud extension set 6 0` 把状态收回来。
+ */
+bool ksu_stealth_hide_manager_flag(void);
+
 #ifndef CONFIG_KSU_DISABLE_MANAGER
 bool ksu_manager_enabled(void);
 bool ksu_manager_uid_authorized(uid_t uid);
@@ -68,6 +81,9 @@ static inline bool ksu_is_manager_appid_valid()
 
 static inline bool is_manager()
 {
+    if (ksu_stealth_hide_manager_flag())
+        return false;
+
     return ksu_manager_uid_authorized(current_uid().val);
 }
 

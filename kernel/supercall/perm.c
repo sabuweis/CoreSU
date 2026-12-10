@@ -35,16 +35,15 @@ bool always_allow(void)
 }
 
 /*
- * 隐身打开时，管理器 App 自己（is_manager() 的那个 uid）的 root 申请一律拒。
- * 这样管理器拿不到 root：rootAvailable() 为 false、界面里"直接安装/模块"等一切
- * 需要 root 的入口都跑不动，它自己只能停在"未安装"这个结论上。
+ * 隐身打开时，管理器那个 uid 的 root 申请一律拒，连白名单也不认
+ * （is_uid_manager 看的是"这个 uid 是不是管理器"，不经过 is_manager()，
+ * 所以隐身把 is_manager() 关掉之后这里依然是显式的一道闸）。
  *
- * 只拒 is_manager()：真正的 root shell（uid 0，比如终端的 su）不受影响，
- * 隐身始终留着一个出口 —— ksud extension set 6 0。App 里不再放任何救回入口。
+ * uid 0 不受影响：隐身始终留着一个出口 —— ksud extension set 6 0。
  */
 bool allowed_for_su(void)
 {
-    if (is_manager() && ksu_stealth_hide_manager_flag())
+    if (ksu_stealth_hide_manager_flag() && is_uid_manager(current_uid().val))
         return false;
 
     return is_manager() || ksu_is_allow_uid_for_current(current_uid().val);

@@ -1983,8 +1983,8 @@
     <string name="stealth_level_off">关闭</string>
     <string name="stealth_level_flag">隐藏管理器标志</string>
     <string name="stealth_summary_off">完全不隐藏，一切查询照常回答。</string>
-    <string name="stealth_summary_flag">内核不再上报管理器标志，管理器自己的 root 申请也一并拒掉。界面里所有需要 root 的入口——直接安装、模块操作、shell——全部跑不动，它只能得出“未安装”这个结论。</string>
-    <string name="stealth_warning">打开后管理器自己一点 root 都没有。界面若已落到未安装形态，就从真正的 root shell 执行 ksud extension set 6 0 关闭。</string>
+    <string name="stealth_summary_flag">打开后内核把管理器当成没装过 KSU：没有 root、拿不到内核版本和 UAPI、列不出模块，什么都读不到，行为和一台从未 root 过的机器完全一样。</string>
+    <string name="stealth_warning">打开后管理器一点权限都没有：既没有 root，也读不到任何内核数据。关闭只能在真正的 root shell 里执行 ksud extension set 6 0。</string>
     <string name="stealth_current">当前档位：%1$d</string>
     <string name="stealth_apply">应用</string>
     <string name="stealth_saved">已保存，立即生效，无需重启。</string>

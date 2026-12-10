@@ -23,21 +23,16 @@ int ksu_stealth_set_level(u32 level);
  * 隐身核心判定：对当前调用者，内核要不要装成"这台机器没有 root"。
  * 档位 1 起对除 uid 0 以外的所有调用者成立，管理器自己也不豁免。
  *
- * 唯一消费点：dispatch.c 据此不再上报 KSU_GET_INFO_FLAG_MANAGER。
- * 只影响内核上报的内容，不碰 su、不碰界面（与原版 CoreSU 一致）：
- * 界面显示成什么，由管理器自己按 is_manager 判断。
+ * 两个消费点，合起来等于"这台机器没装过 KSU"：
+ *   1) dispatch.c：不再上报 KSU_GET_INFO_FLAG_MANAGER；
+ *   2) manager_identity.h 的 is_manager()：直接返回 false，于是
+ *      manager_or_root / only_manager / GRANT_ROOT 全部对管理器关闭。
+ * 也就是内核层直接把"管理器 + root"一起骗掉，不需要 App 做任何掩饰。
  */
 bool ksu_stealth_hide_manager_flag(void);
 
 extern const struct ksu_extension_handler_ops ksu_extension_stealth_ops;
 
-/*
- * 密令（救回码）读写。走 KSU_EXTENSION_IO，raw 指向
- * struct ksu_stealth_code_cmd（见 uapi/stealth.h）。
- * 磁盘 /data/adb/ksu/stealth_code 是真源，隐身状态下也能读能写 ——
- * 这条通道就是为了"没有 root 时也能验密令"而存在的。
- */
-int ksu_extension_stealth_io(u32 id, void __user *raw);
 int ksu_stealth_wipe(u32 extension_id);
 
 #endif // __KSU_H_STEALTH

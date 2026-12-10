@@ -35,7 +35,6 @@
 #include <linux/uaccess.h>
 
 #include "extension/stealth.h"
-#include "uapi/stealth.h"
 #include "manager/manager_identity.h"
 #include "ksu.h"
 #include "klog.h" // IWYU pragma: keep
@@ -44,10 +43,6 @@
 /* 旧 CoreSU（/data/adb/csu 路径隔离版）写的档位，首次开机迁移过来。 */
 #define KSU_STEALTH_PATH_LEGACY "/data/adb/csu/stealth"
 
-/* 密令（救回码）。磁盘是唯一真源，App 侧只是缓存。 */
-#define KSU_STEALTH_CODE_PATH "/data/adb/ksu/stealth_code"
-#define KSU_STEALTH_CODE_PATH_LEGACY "/data/adb/csu/stealth_code"
-#define KSU_STEALTH_CODE_DIGITS 12
 
 /* 档位只在 ksu_stealth_set_level() 里整字写入，读侧用 READ_ONCE 取值。 */
 static u32 ksu_stealth_state __read_mostly = KSU_STEALTH_OFF;
@@ -140,19 +135,20 @@ int ksu_stealth_set_level(u32 level)
 }
 
 /*
- * 隐身档位的核心判定：**对当前这个调用者，内核要不要装成"这台机器没有 root"**。
- * 唯一消费点：
+ * 隐身核心判定：**对当前这个调用者，内核要不要装成"这台机器没装过 KSU"**。
  *
- *   supercall/dispatch.c —— 不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App
- *   于是认为 is_manager == false，显示成什么样由它的界面自己决定。
+ * 两个消费点，合起来就是完整的无 root 状态：
  *
+ *   1) supercall/dispatch.c —— GET_INFO 不再上报 KSU_GET_INFO_FLAG_MANAGER；
+ *   2) manager_identity.h 的 is_manager() —— 直接返回 false，于是全部
+ *      only_manager / manager_or_root / GRANT_ROOT 入口对管理器关闭：
+ *      读不到版本和 UAPI、列不出模块、拿不到 su、连隐身开关本身也读不出来。
  *
- * 与原版 CoreSU 一致：**只动内核的上报内容，不碰 su、也不碰任何界面**。
- * 管理器怎么显示由它自己按 is_manager 决定，内核只负责"拒绝它查看"。
- * 这里刻意不拦 GRANT_ROOT：拦了 App 连 su 都拿不到，界面会退化成"预览模式"，
- * 而且一旦锁死只能靠刷机救 —— 原版没这么干，这里也不这么干。
+ * 也就是说管理器退化成一个"还没拿到 root 权限的普通 App"，这正是它自己的
+ * 无 root 界面，不需要任何刻意掩饰。
  *
- * 唯一豁免 uid 0（su 会话 / 真正的 root shell），让 root 始终能看到真实情况。
+ * 唯一豁免 uid 0（真正的 root shell / adb root），留着出口：
+ *   su -c '/data/adb/ksu/bin/ksud extension set 6 0'
  * adb shell（uid 2000）不豁免。
  */
 bool ksu_stealth_hide_manager_flag(void)
@@ -177,174 +173,10 @@ static int stealth_set_value(u32 extension_id, u64 value)
     return ksu_stealth_set_level((u32)value);
 }
 
-/*
- * 密令只允许 1..12 位数字；'0' 开头的长度差不能忽略（"007" 和 "7" 不是同一个码），
- * 所以比较一律在"纯数字串"上做，不做数值归一化。
- */
-static int stealth_code_canon(const char *src, size_t len, char *dst, size_t cap)
-{
-	size_t i, n = 0;
-
-	if (!src || !dst || cap == 0)
-		return -EINVAL;
-	if (len == 0 || len >= cap)
-		return -EINVAL;
-
-	for (i = 0; i < len; i++) {
-		char c = src[i];
-
-		if (c >= '0' && c <= '9') {
-			dst[n++] = c;
-			continue;
-		}
-		/* 文件末尾的换行、空行之类宽容掉 */
-		if (c == '\n' || c == '\r' || c == ' ' || c == '\t')
-			continue;
-		return -EINVAL;
-	}
-
-	if (n == 0 || n > KSU_STEALTH_CODE_DIGITS)
-		return -EINVAL;
-
-	dst[n] = '\0';
-	return 0;
-}
-
-/* 从磁盘读密令，返回纯数字串（失败返回负 errno）。 */
-static int stealth_code_read(char *buf, size_t cap)
-{
-	struct file *fp;
-	const struct cred *saved;
-	loff_t pos = 0;
-	ssize_t n;
-	char raw[KSU_STEALTH_CODE_MAX * 2];
-
-	if (!ksu_cred)
-		return -EAGAIN;
-	if (!buf || cap == 0)
-		return -EINVAL;
-
-	saved = override_creds(ksu_cred);
-	fp = filp_open(KSU_STEALTH_CODE_PATH, O_RDONLY, 0);
-	if (IS_ERR(fp)) {
-		fp = filp_open(KSU_STEALTH_CODE_PATH_LEGACY, O_RDONLY, 0);
-		if (IS_ERR(fp)) {
-			revert_creds(saved);
-			return -ENOENT;
-		}
-	}
-
-	n = kernel_read(fp, raw, sizeof(raw), &pos);
-	filp_close(fp, NULL);
-	revert_creds(saved);
-
-	if (n <= 0)
-		return -ENOENT;
-
-	return stealth_code_canon(raw, (size_t)n, buf, cap);
-}
-
-/* 把密令写进磁盘（600 root:root，和其余 ksu 状态同一套 cred 处理）。 */
-static int stealth_code_write(const char *code)
-{
-	struct file *fp;
-	const struct cred *saved;
-	loff_t off = 0;
-	size_t len;
-
-	if (!code)
-		return -EINVAL;
-	if (!ksu_cred)
-		return -EAGAIN;
-
-	len = strlen(code);
-	if (len == 0 || len > KSU_STEALTH_CODE_DIGITS)
-		return -EINVAL;
-
-	saved = override_creds(ksu_cred);
-	fp = filp_open(KSU_STEALTH_CODE_PATH, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	if (IS_ERR(fp)) {
-		int err = PTR_ERR(fp);
-
-		revert_creds(saved);
-		return err;
-	}
-
-	if (kernel_write(fp, code, len, &off) != (ssize_t)len) {
-		pr_warn("stealth: short write to %s\n", KSU_STEALTH_CODE_PATH);
-		filp_close(fp, NULL);
-		revert_creds(saved);
-		return -EIO;
-	}
-
-	filp_close(fp, NULL);
-	revert_creds(saved);
-	return 0;
-}
-
-/*
- * KSU_EXTENSION_IO 入口。cmd.user_ptr 指向 struct ksu_stealth_code_cmd。
- * 一次 copy_from_user，之后只碰内核栈上的副本。
- */
-int ksu_extension_stealth_io(u32 extension_id, void __user *arg)
-{
-	struct ksu_stealth_code_cmd cmd;
-	char canon[KSU_STEALTH_CODE_MAX];
-	char cur[KSU_STEALTH_CODE_MAX];
-	size_t len;
-	int ret;
-
-	if (!arg)
-		return -EINVAL;
-	if (copy_from_user(&cmd, arg, sizeof(cmd)))
-		return -EFAULT;
-	/* len 来自用户态，先夹住再用。 */
-	if (cmd.len > sizeof(cmd.code))
-		return -EINVAL;
-
-	switch (cmd.op) {
-	case KSU_STEALTH_CODE_GET:
-		ret = stealth_code_read(cur, sizeof(cur));
-		if (ret)
-			return ret;
-		len = strlen(cur);
-		if (len >= sizeof(cmd.code))
-			return -ENOSPC;
-		memset(cmd.code, 0, sizeof(cmd.code));
-		memcpy(cmd.code, cur, len);
-		cmd.len = (u32)len;
-		if (copy_to_user(arg, &cmd, sizeof(cmd)))
-			return -EFAULT;
-		return 0;
-
-	case KSU_STEALTH_CODE_SET:
-		ret = stealth_code_canon(cmd.code, cmd.len, canon, sizeof(canon));
-		if (ret)
-			return ret;
-		ret = stealth_code_write(canon);
-		pr_info("stealth: rescue code %s\n", ret ? "set failed" : "updated");
-		return ret;
-
-	case KSU_STEALTH_CODE_VERIFY:
-		ret = stealth_code_canon(cmd.code, cmd.len, canon, sizeof(canon));
-		if (ret)
-			return ret;
-		ret = stealth_code_read(cur, sizeof(cur));
-		if (ret)
-			return ret;
-		return strcmp(canon, cur) ? -EACCES : 0;
-
-	default:
-		return -EOPNOTSUPP;
-	}
-}
-
 const struct ksu_extension_handler_ops ksu_extension_stealth_ops = {
     .get = stealth_get_value,
     .set = stealth_set_value,
 };
-
-/* 密令读写走 KSU_EXTENSION_IO（io_handler 不在 ops 里，见下面注册表）。 */
 
 int ksu_stealth_wipe(u32 extension_id)
 {
