@@ -1993,7 +1993,7 @@
     <string name="stealth_level_off">Off</string>
     <string name="stealth_level_flag">Hide manager flag</string>
     <string name="stealth_summary_off">No hiding at all. Every query answers as usual.</string>
-    <string name="stealth_summary_flag">The kernel stops reporting the manager flag, and the manager's own root request is refused as well. Everything in its UI that needs root - direct install, module actions, shell - can no longer run, so all it can conclude is "not installed".</string>
+    <string name="stealth_summary_flag">The kernel stops reporting the manager flag and also refuses root for the manager app itself. Every UI entry that needs root - direct install, module actions, shell - stops working, so the app can only end up in the not-installed state.</string>
     <string name="stealth_warning">With this on, the manager app itself holds no root at all. If its UI has already fallen into the not-installed state, turn it off from a real root shell: ksud extension set 6 0.</string>
     <string name="stealth_current">Current level: %1$d</string>
     <string name="stealth_apply">Apply</string>
