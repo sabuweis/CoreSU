@@ -1,5 +1,10 @@
 package com.sukisu.nova.ui.screen.stealth
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +40,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.sukisu.nova.Natives
 import com.sukisu.nova.R
 import com.sukisu.nova.ui.LocalUiMode
@@ -63,7 +69,6 @@ private const val ERR_NO_HANDLER = -2
 private val LEVELS = listOf(
     0 to R.string.stealth_level_off,
     1 to R.string.stealth_level_flag,
-    2 to R.string.stealth_level_probe,
 )
 
 @Composable
@@ -83,6 +88,23 @@ fun StealthScreen() {
     val savedMsg = stringResource(R.string.stealth_saved)
     val unsupportedMsg = stringResource(R.string.stealth_unsupported)
     val loadFailedMsg = stringResource(R.string.stealth_load_failed)
+
+    // 暗门的通知兜底需要 POST_NOTIFICATIONS：后台启动 Activity 被系统拦掉时，
+    // "通知 → 用户点击"是 BAL 白名单里唯一稳的路径。进这一页时顺手要一次，
+    // 别等图标真被藏了才想起来没权限。拒绝也不影响主路径：内核隐身不隐藏图标，App 一直打得开。
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* 拒绝就算了，不需要回滚任何状态 */ }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                appContext, Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     LaunchedEffect(Unit) {
         val result = withContext(Dispatchers.IO) { Natives.stealthGetLevel() }
@@ -284,7 +306,6 @@ private fun StealthScreenMaterial(
 
 private fun levelSummaryRes(level: Int): Int = when (level) {
     1 -> R.string.stealth_summary_flag
-    2 -> R.string.stealth_summary_probe
     else -> R.string.stealth_summary_off
 }
 

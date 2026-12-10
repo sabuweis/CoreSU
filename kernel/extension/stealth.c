@@ -2,32 +2,24 @@
 /*
  * 隐身（stealth）—— CoreSU 特性，作为第 7 个 extension 暴露给管理器。
  *
- * 档位（KSU_EXTENSION_STEALTH 的 value 即档位）：
+ * 隐身只有一个开关（KSU_EXTENSION_STEALTH 的 value：0 关 / 1 开）：
  *
  *   0  KSU_STEALTH_OFF
  *      关闭，GET_INFO 行为与上游一致。
  *
  *   1  KSU_STEALTH_HIDE_FLAG
- *      对除 uid 0 以外的所有调用者（**管理器自己也不例外**）做两件事：
- *        a) GET_INFO 不再上报 KSU_GET_INFO_FLAG_MANAGER
- *      只做 a) 是不够的：isManager 变 false 之后 App 的 su 依然成功，
- *      rootAvailable() 仍为 true，界面退化成"预览模式 + 一条警告卡片"，
- *      功能照旧能用 —— 那叫半隐身。补上 b) 之后 App 连 su 都拿不到，
- *      界面才真正走"未安装"分支：没版本号、没模块列表、没有任何 root 能力。
- *      管理器与管理器进程都不是 uid 0，一样被挡在门外。
+ *      对除 uid 0 以外的所有调用者（**管理器自己也不例外**）只做一件事：
+ *      GET_INFO 不再上报 KSU_GET_INFO_FLAG_MANAGER。管理器因此认为
+ *      is_manager == false，至于界面显示成什么，由它自己按 is_manager 判断，
+ *      内核不参与。不拦 su、不碰任何界面 —— 与原版 CoreSU 一致。
+ *      uid 0（su 会话 / 真 root shell）豁免，始终能看到真实情况。
  *
- *   2  KSU_STEALTH_HIDE_PROBE
- *      在 1 的基础上，对除 uid 0 以外的调用者把 GET_INFO 抹成
- *      "没有 KSU 的内核"（flags/features/version/uapi_version 全零），使第三方
- *      App 的"是否装了 KernelSU/CoreSU"探测失效。这一档对第三方最彻底。
+ * 状态持久化在 /data/adb/ksu/stealth，单字节 '0'..'1'，开机读回；
+ * 旧 CoreSU 写入的 '1' 在这里同样表示开启。
  *
- * 状态持久化在 /data/adb/ksu/stealth，单字节 '0'..'2'，开机读回。
- * 这三档之外还有一条独立的通道：密令（救回码）的读写，见 io_handler。
- * 密令的真源是磁盘 /data/adb/ksu/stealth_code，App 私有存储只是缓存 ——
- * 清 App 数据不会把密令一起清掉，也不会退回出厂值 70707。
- *
- * 状态持久化在 /data/adb/ksu/stealth，单字节 '0'..'2'，开机读回。
- * 旧 CoreSU 写入的 '1' 在这里仍然表示档位 1。
+ * 另有一条独立通道：密令（救回码）读写，见 io_handler。真源是磁盘
+ * /data/adb/ksu/stealth_code，App 私有存储只是缓存 —— 清 App 数据不会把
+ * 密令一起清掉，也不会退回出厂值 70707。
  */
 #include <linux/cred.h>
 #include <linux/err.h>
@@ -111,9 +103,12 @@ void ksu_stealth_load(void)
         return;
     }
 
-    if (kernel_read(fp, &c, 1, &pos) == 1 && c >= '0' &&
-        c <= (char)('0' + KSU_STEALTH_MAX_LEVEL))
+    if (kernel_read(fp, &c, 1, &pos) == 1 && c >= '0' && c <= '9') {
         level = (u32)(c - '0');
+        /* 旧版本写过 '2'：第二档已删掉，按"开"处理，免得升级后突然变回明装。 */
+        if (level > KSU_STEALTH_MAX_LEVEL)
+            level = KSU_STEALTH_MAX_LEVEL;
+    }
 
     filp_close(fp, NULL);
     WRITE_ONCE(ksu_stealth_state, level);
@@ -131,8 +126,9 @@ int ksu_stealth_set_level(u32 level)
 {
     int ret;
 
+    /* 只有一个开关：旧管理器还传 2 时按"开"处理，不报错。 */
     if (level > KSU_STEALTH_MAX_LEVEL)
-        return -EINVAL;
+        level = KSU_STEALTH_MAX_LEVEL;
 
     ret = ksu_stealth_persist(level);
     if (ret)
@@ -145,11 +141,11 @@ int ksu_stealth_set_level(u32 level)
 
 /*
  * 隐身档位的核心判定：**对当前这个调用者，内核要不要装成"这台机器没有 root"**。
- * 有两处用到它，缺一不可：
+ * 唯一消费点：
  *
- *   1. supercall/dispatch.c —— 不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App
- *      于是认为 is_manager == false，界面自己就走"未安装"分支。
- *   2. supercall/dispatch.c —— 档位 2 时对非 root 调用者直接返回全零 GET_INFO。
+ *   supercall/dispatch.c —— 不再上报 KSU_GET_INFO_FLAG_MANAGER，管理器 App
+ *   于是认为 is_manager == false，显示成什么样由它的界面自己决定。
+ *
  *
  * 与原版 CoreSU 一致：**只动内核的上报内容，不碰 su、也不碰任何界面**。
  * 管理器怎么显示由它自己按 is_manager 决定，内核只负责"拒绝它查看"。
@@ -162,14 +158,6 @@ int ksu_stealth_set_level(u32 level)
 bool ksu_stealth_hide_manager_flag(void)
 {
     if (ksu_stealth_level() < KSU_STEALTH_HIDE_FLAG)
-        return false;
-
-    return current_uid().val != 0;
-}
-
-bool ksu_stealth_probe_filtered(void)
-{
-    if (ksu_stealth_level() < KSU_STEALTH_HIDE_PROBE)
         return false;
 
     return current_uid().val != 0;

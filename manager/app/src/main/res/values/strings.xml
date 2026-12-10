@@ -1986,16 +1986,14 @@
     <string name="dynamic_wallpaper_playback_speed">Playback speed</string>
     <string name="dynamic_wallpaper_playback_scope">Applies to every dynamic wallpaper</string>
     <string name="extension_stealth_title">Stealth</string>
-    <string name="extension_stealth_summary">Level 1 stops reporting the manager flag and refuses the manager\'s own root request, so the UI becomes a plain not-installed state; level 2 also zeroes the probe reply</string>
+    <string name="extension_stealth_summary">Level 0 off. Level 1 stops the kernel from reporting the manager flag, so the manager treats itself as not installed. The kernel only changes what it reports: su and the UI are untouched, exactly like the original CoreSU.</string>
     <string name="stealth_title">Stealth</string>
     <string name="stealth_section_level">Protection level</string>
     <string name="stealth_section_note">Notes</string>
     <string name="stealth_level_off">Off</string>
     <string name="stealth_level_flag">Hide manager flag</string>
-    <string name="stealth_level_probe">Hide manager flag and fingerprint</string>
     <string name="stealth_summary_off">No hiding at all. Every query answers as usual.</string>
     <string name="stealth_summary_flag">GET_INFO stops reporting the manager flag. The manager itself sees the flag as hidden too, so it looks uninstalled.</string>
-    <string name="stealth_summary_probe">Level 1 plus: a non-root caller that is not the manager gets an all-zero GET_INFO reply. Safe to keep on permanently.</string>
     <string name="stealth_warning">Level 1 and above hide the flag from the manager itself as well. Tools that only probe GET_INFO will not find CoreSU.</string>
     <string name="stealth_current">Current level: %1$d</string>
     <string name="stealth_apply">Apply</string>
@@ -2017,4 +2015,7 @@
     <string name="stealth_unlock_wrong">Wrong code.</string>
     <string name="stealth_unlock_too_many">Too many attempts. Dial ##70707## again.</string>
     <string name="stealth_unlock_done">Restored.</string>
+    <string name="stealth_unlock_channel">Stealth recovery</string>
+    <string name="stealth_unlock_notification_title">Enter the rescue code</string>
+    <string name="stealth_unlock_notification_text">Tap to turn stealth off and restore the manager.</string>
 </resources>

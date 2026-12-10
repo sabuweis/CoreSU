@@ -40,7 +40,20 @@ class StealthUnlockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 这个 Activity 是 exported 且没有权限保护（拨号广播必须能进来）。
+        // 所以先自己判一次"现在到底需不需要救"：不在隐身状态就直接结束，
+        // 任何 App 随手 startActivity 都看不到这个对话框，也就探测不到本 App。
+        if (!isStealthActive()) {
+            finish()
+            return
+        }
         showPrompt()
+    }
+
+    private fun isStealthActive(): Boolean {
+        val level = runCatching { Natives.stealthGetLevel() }.getOrDefault(0)
+        if (level > 0) return true
+        return StealthFlags.isIconHidden(this)
     }
 
     private fun showPrompt() {

@@ -78,11 +78,6 @@ static int do_get_info(void __user *arg)
     cmd.uapi_version = KERNEL_SU_UAPI_VERSION;
     ksu_version_spoof_apply_info(&cmd);
 
-    if (ksu_stealth_probe_filtered()) {
-        /* 隐身档位 2：非 root 调用者（含管理器自己）看到的是"没有 CoreSU 的内核"。 */
-        memset(&cmd, 0, sizeof(cmd));
-    }
-
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
         pr_err("get_version: copy_to_user failed\n");
         return -EFAULT;
@@ -114,11 +109,6 @@ static int do_get_info_legacy(void __user *arg)
     cmd.features = KSU_FEATURE_MAX;
 
     ksu_version_spoof_apply_info_legacy(&cmd);
-
-    if (ksu_stealth_probe_filtered()) {
-        /* 隐身档位 2：legacy 探针同样对非 root 调用者不可见。 */
-        memset(&cmd, 0, sizeof(cmd));
-    }
 
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
         pr_err("get_version: copy_to_user failed\n");
