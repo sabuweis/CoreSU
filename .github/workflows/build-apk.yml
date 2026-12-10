@@ -19,11 +19,18 @@ on:
 
   # 改内核就自动编 ko，不用再手点。只编当前在用的 KMI，一两分钟出结果；
   # 要全 8 个 KMI 的正式产物仍然手动 dispatch。
+  #
+  # 注意 paths 必须覆盖 manager/** 和 userspace/**：APK 里同时装着 Kotlin 侧和
+  # 内嵌的 ksud 二进制，只改管理器也得重新出包。之前只写了 kernel/**，
+  # 结果纯 manager 改动推上去只有 Quick Check 在跑，Actions 里一个新包都没有。
   push:
     branches:
       - CoreSU-SukiSU
     paths:
       - 'kernel/**'
+      - 'manager/**'
+      - 'userspace/**'
+      - 'uapi/**'
       - '.github/workflows/build-apk.yml'
 
 env:
