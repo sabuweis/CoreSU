@@ -153,7 +153,7 @@ impl ExtensionId {
                 "Configure hide-mount, spoof uname, redirect-open, kstat and other low-level kernel tricks. Requires the SuSFS kernel module to be installed."
             }
             Self::Stealth => {
-                "CoreSU stealth level. 0 off; 1 stops GET_INFO from reporting the manager flag (the manager itself included); 2 additionally answers non-root non-manager callers with an all-zero GET_INFO. The level is persisted to /data/adb/ksu/stealth and restored at boot."
+                "CoreSU stealth level. 0 off; 1 hides the version fingerprint from non-root non-manager callers (the manager itself always sees the truth); 2 additionally answers those callers with an all-zero GET_INFO. The level is persisted to /data/adb/ksu/stealth and restored at boot."
             }
         }
     }

@@ -8,10 +8,14 @@
  *      关闭，GET_INFO 行为与上游一致。
  *
  *   1  KSU_STEALTH_HIDE_FLAG
- *      GET_INFO 不再上报 KSU_GET_INFO_FLAG_MANAGER。管理器读到的
- *      is_manager 为 false，整界面表现为"未安装"。管理器自己也会失去内核侧
- *      认主，所以切回必须走管理器之外的通道（暗码广播、重装、或下次开机前的
- *      userspace 写入）。这一档与旧 CoreSU 的 stealth 语义完全一致。
+ *      对**非 root 且非管理器**的调用者把 GET_INFO 的 version 报成 0，第三方
+ *      "是否装了 CoreSU"的探测拿不到版本指纹，features/uapi 仍可读。
+ *      管理器自身与 root 进程永远看到真实版本。
+ *
+ *      旧 CoreSU 这一档是"连管理器自己的 KSU_GET_INFO_FLAG_MANAGER 也抹掉"，
+ *      后果是管理器把自己判成未安装、整界面退化成预览模式，而关掉隐身的
+ *      入口本身也被隐藏，只能重启前改文件才恢复。那是自伤设计，不沿用：
+ *      认主信息不参与隐身。档位常量名保留，持久化数值不变。
  *
  *   2  KSU_STEALTH_HIDE_PROBE
  *      在 1 的基础上，对**非 root 且非管理器**的调用者把 GET_INFO 抹成
@@ -129,9 +133,19 @@ int ksu_stealth_set_level(u32 level)
     return 0;
 }
 
-bool ksu_stealth_hide_manager_flag(void)
+bool ksu_stealth_fingerprint_filtered(void)
 {
-    return ksu_stealth_level() >= KSU_STEALTH_HIDE_FLAG;
+    if (ksu_stealth_level() < KSU_STEALTH_HIDE_FLAG)
+        return false;
+
+    /* root（ksud 与 su 会话）与管理器自己照常拿真实版本。 */
+    if (current_uid().val == 0)
+        return false;
+
+    if (is_manager())
+        return false;
+
+    return true;
 }
 
 bool ksu_stealth_probe_filtered(void)
