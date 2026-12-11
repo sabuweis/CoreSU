@@ -137,11 +137,19 @@ fun StealthScreen() {
                 failed = false
                 feedback = savedMsg
                 if (identityChanged) {
-                    // 开关跨过 0 边界后，进程里所有"我是管理器/我有 root"的结论都作废，
-                    // 用全新进程重来，别在旧状态上打补丁。
                     Natives.invalidateInfoCache()
-                    KsuCli.resetRootShells()
-                    relaunchInFreshProcess(appContext)
+                    if (selected != 0) {
+                        /*
+                         * 打开隐身：先用还没被收回的 root 权限把自己整个包停掉
+                         * （包括 libsu 那些 uid 0 的常驻 shell、root 服务进程）。
+                         * 不这么做，进程里那些在隐身之前拿到的 uid 0 通道会继续
+                         * 走内核的 uid 0 豁免，于是“隐身了却还能授权超级用户”。
+                         */
+                        KsuCli.severRootAndStop(appContext.packageName)
+                    } else {
+                        KsuCli.resetRootShells()
+                        relaunchInFreshProcess(appContext)
+                    }
                 }
             } else {
                 failed = true

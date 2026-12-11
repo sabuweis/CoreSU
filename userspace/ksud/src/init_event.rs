@@ -36,11 +36,39 @@ pub fn refresh_susfs_auto_start_module() {
     }
 }
 
+/// 隐身救回标记：在手机内部存储根目录放一个名为 ksu-stealth-off 的空文件
+/// （任意文件管理器、任意 App 都写得进去，不需要 root），下次开机 ksud
+/// 以 root 身份看到它就把隐身档位归零并删掉标记。
+///
+/// 管理器自己拿不到 root、看不到任何开关之后，这是唯一还能从手机上
+/// 操作的退路，而且它不依赖管理器、不在 App 里留任何入口。
+const STEALTH_RESCUE_FILES: [&str; 2] = [
+    "/data/media/0/ksu-stealth-off",
+    "/data/local/tmp/ksu-stealth-off",
+];
+
+fn stealth_rescue() {
+    for path in STEALTH_RESCUE_FILES {
+        if !Path::new(path).exists() {
+            continue;
+        }
+        match ksucalls::set_extension(crate::extension_id::ExtensionId::Stealth as u32, 0) {
+            Ok(()) => info!("stealth rescue: level cleared via {path}"),
+            Err(e) => error!("stealth rescue failed via {path}: {e:#}"),
+        }
+        if let Err(e) = std::fs::remove_file(path) {
+            warn!("stealth rescue: cannot remove {path}: {e}");
+        }
+    }
+}
+
 pub fn on_post_fs_data() -> Result<()> {
     if let Err(e) = ksucalls::ensure_uapi_version_matched() {
         error!("{e:#}, skip on_post_fs_data");
         return Ok(());
     }
+
+    stealth_rescue();
 
     ksucalls::report_post_fs_data();
 

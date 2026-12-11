@@ -135,28 +135,24 @@ int ksu_stealth_set_level(u32 level)
 }
 
 /*
- * 隐身核心判定：**对当前这个调用者，内核要不要装成"这台机器没装过 KSU"**。
+ * 隐身是否对这个 uid 生效。
  *
- * 两个消费点，合起来就是完整的无 root 状态：
- *
- *   1) supercall/dispatch.c —— GET_INFO 不再上报 KSU_GET_INFO_FLAG_MANAGER；
- *   2) manager_identity.h 的 is_manager() —— 直接返回 false，于是全部
- *      only_manager / manager_or_root / GRANT_ROOT 入口对管理器关闭：
- *      读不到版本和 UAPI、列不出模块、拿不到 su、连隐身开关本身也读不出来。
- *
- * 也就是说管理器退化成一个"还没拿到 root 权限的普通 App"，这正是它自己的
- * 无 root 界面，不需要任何刻意掩饰。
+ * 调用点只有一个：dynamic_manager.c 的 ksu_manager_uid_authorized()。
+ * 在那里把"管理器身份"本身关掉，派生判据全部跟着失效 ——
+ * is_manager()/is_uid_manager() 为假、白名单里的 manager 特权失效、
+ * sucompat 不再给 su 重定向、umount 不再豁免、GET_INFO 不再置 MANAGER 位。
+ * 对外表现就是"这台机器没装过 KSU"，App 那边没有任何可配合的余地。
  *
  * 唯一豁免 uid 0（真正的 root shell / adb root），留着出口：
  *   su -c '/data/adb/ksu/bin/ksud extension set 6 0'
  * adb shell（uid 2000）不豁免。
  */
-bool ksu_stealth_hide_manager_flag(void)
+bool ksu_stealth_uid_hidden(uid_t uid)
 {
-    if (ksu_stealth_level() < KSU_STEALTH_HIDE_FLAG)
+    if (!ksu_stealth_active())
         return false;
 
-    return current_uid().val != 0;
+    return uid != 0;
 }
 
 static int stealth_get_value(u32 extension_id, u64 *value)

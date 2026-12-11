@@ -19,17 +19,22 @@ void ksu_stealth_load(void);
 u32 ksu_stealth_level(void);
 int ksu_stealth_set_level(u32 level);
 
+/* 档位 >= 1 即为隐身（与调用者身份无关）。 */
+static inline bool ksu_stealth_active(void)
+{
+    return ksu_stealth_level() >= KSU_STEALTH_HIDE_FLAG;
+}
+
 /*
- * 隐身核心判定：对当前调用者，内核要不要装成"这台机器没有 root"。
- * 档位 1 起对除 uid 0 以外的所有调用者成立，管理器自己也不豁免。
+ * 隐身是否对 uid 生效：档位打开时除 uid 0（真 root shell）外一律生效。
  *
- * 两个消费点，合起来等于"这台机器没装过 KSU"：
- *   1) dispatch.c：不再上报 KSU_GET_INFO_FLAG_MANAGER；
- *   2) manager_identity.h 的 is_manager()：直接返回 false，于是
- *      manager_or_root / only_manager / GRANT_ROOT 全部对管理器关闭。
- * 也就是内核层直接把"管理器 + root"一起骗掉，不需要 App 做任何掩饰。
+ * 这个判定只放一处 —— ksu_manager_uid_authorized() 里面。管理器身份一旦为假，
+ * 所有派生判据同时失效：is_manager() / is_uid_manager() / 白名单里的
+ * "manager is always allowed" / sucompat 的 su 重定向 / umount 豁免 /
+ * GET_INFO 的 MANAGER 位。没有任何一条路径还能认出它是管理器，
+ * 也就等于一个从没拿到过 root 的普通 App。
  */
-bool ksu_stealth_hide_manager_flag(void);
+bool ksu_stealth_uid_hidden(uid_t uid);
 
 extern const struct ksu_extension_handler_ops ksu_extension_stealth_ops;
 

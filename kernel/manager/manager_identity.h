@@ -8,20 +8,23 @@
 #define KSU_PER_USER_RANGE 100000
 
 /*
- * 隐身（extension 6，value >= 1）打开时，内核对除 uid 0 以外的调用者一律不认
- * "管理器"这个身份：is_manager() 直接为 false。
+ * 隐身（extension 6，value >= 1）落在 ksu_manager_uid_authorized() 里：
+
+ * 对除 uid 0 以外的所有 uid，"这个 uid 是不是管理器"直接为假。
  *
- * 这一句就把整个权限面对 App 关上了 —— 15 个 manager_or_root ioctl、2 个
- * only_manager、GRANT_ROOT 全部失效，它就等于一个还没拿到 root 的普通 App：
- * 读不到内核版本/UAPI、列不出模块、拿不到 su、连隐身开关本身也读不出来。
- * 不需要任何 UI 掩饰，也不需要 App 配合。
+ * 一处判定，下游全部失效：is_manager()/is_uid_manager() 为假、
+ * allowlist.c 里 "manager is always allowed" 失效、sucompat 不再重定向 su、
+ * umount 不再给管理器豁免、GET_INFO 不再置 MANAGER 位。
+ * 结果就是 15 个 manager_or_root、2 个 only_manager、GRANT_ROOT 全部拒绝，
+ * 管理器退化成普通 App —— 也就是它自己的无 root 界面。
  *
- * uid 0 例外，root shell 始终能用 `ksud extension set 6 0` 把状态收回来。
+ * uid 0 例外，root shell 始终能用 `ksud extension set 6 0` 收回状态。
  */
-bool ksu_stealth_hide_manager_flag(void);
 
 #ifndef CONFIG_KSU_DISABLE_MANAGER
 bool ksu_manager_enabled(void);
+/* 原始身份（不看隐身），只给 allowed_for_su() 这类需要"认得它但拒绝它"的地方用。 */
+bool ksu_manager_uid_raw(uid_t uid);
 bool ksu_manager_uid_authorized(uid_t uid);
 bool ksu_manager_package_authorized(const char *package, uid_t uid);
 #endif
@@ -35,6 +38,11 @@ static inline bool ksu_is_manager_appid_valid()
 static inline bool ksu_manager_enabled()
 {
     return true;
+}
+
+static inline bool ksu_manager_uid_raw(uid_t uid)
+{
+    return uid == 0;
 }
 
 static inline bool ksu_manager_uid_authorized(uid_t uid)
@@ -81,9 +89,6 @@ static inline bool ksu_is_manager_appid_valid()
 
 static inline bool is_manager()
 {
-    if (ksu_stealth_hide_manager_flag())
-        return false;
-
     return ksu_manager_uid_authorized(current_uid().val);
 }
 

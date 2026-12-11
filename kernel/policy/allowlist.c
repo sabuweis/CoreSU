@@ -23,6 +23,7 @@
 #include "selinux/selinux.h"
 #include "policy/allowlist.h"
 #include "manager/manager_identity.h"
+#include "extension/stealth.h"
 #include "infra/su_mount_ns.h"
 #include "feature/shell_su_adb_only.h"
 
@@ -289,7 +290,8 @@ bool __ksu_is_allow_uid_for_current(uid_t uid)
 
 bool ksu_uid_should_umount(uid_t uid)
 {
-    if (likely(ksu_is_manager_appid_valid()) && unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE)) {
+    if (likely(ksu_is_manager_appid_valid()) && !ksu_stealth_active() &&
+        unlikely(ksu_get_manager_appid() == uid % PER_USER_RANGE)) {
         // we should not umount on manager!
         return false;
     }

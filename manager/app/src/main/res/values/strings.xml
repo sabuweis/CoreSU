@@ -1994,7 +1994,7 @@
     <string name="stealth_level_flag">Hide manager flag</string>
     <string name="stealth_summary_off">No hiding at all. Every query answers as usual.</string>
     <string name="stealth_summary_flag">Stealth on. The kernel tells the manager app it was never installed here: no root, no kernel version, no UAPI, no module list, nothing to read. It behaves exactly like a fresh install that never had root.</string>
-    <string name="stealth_warning">With this on, the manager app holds nothing at all - no root and no kernel data. To turn it off, use a real root shell: ksud extension set 6 0.</string>
+    <string name="stealth_warning">With this on, the manager app holds nothing at all - no root and no kernel data. To turn it off: drop an empty file named ksu-stealth-off in the shared storage root and reboot, or run ksud extension set 6 0 from a real root shell.</string>
     <string name="stealth_current">Current level: %1$d</string>
     <string name="stealth_apply">Apply</string>
     <string name="stealth_saved">Saved. Takes effect immediately, no reboot needed.</string>

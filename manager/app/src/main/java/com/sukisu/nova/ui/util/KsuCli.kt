@@ -70,8 +70,29 @@ object KsuCli {
 
     /** 丢弃缓存的 root shell，下次 getRootShell() 重新问内核要权限。 */
     fun resetRootShells() {
+        /*
+         * 关键：旧 shell 是**已经跑起来的 root 守护进程**（uid 0）。只把引用换掉
+         * 它照样活着，而内核的隐身只对非 uid 0 生效 —— 于是 App 手里一直握着
+         * 一个 uid 0 的通道，隐身等于没开。必须显式关掉，让那个进程退出去。
+         */
+        runCatching { SHELL.close() }
+        runCatching { GLOBAL_MNT_SHELL.close() }
         SHELL = createRootShell()
         GLOBAL_MNT_SHELL = createRootShell(true)
+    }
+
+    /**
+     * 彻底断开本进程与内核的 root 联系：关掉所有 root shell 守护进程，
+     * 再把自己整个包的进程（含常驻 root 服务）全部停掉。
+     *
+     * 打开隐身时必须走这一步，否则任何一个在隐身之前拿到的 uid 0 进程
+     * 都会继续以 root 身份通过内核的 uid 0 豁免，界面看起来“隐身无效”。
+     */
+    fun severRootAndStop(packageName: String) {
+        runCatching {
+            SHELL.newJob().add("nohup am force-stop $packageName >/dev/null 2>&1 &").exec()
+        }
+        resetRootShells()
     }
 }
 

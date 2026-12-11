@@ -26,7 +26,7 @@ pub enum ExtensionId {
     DynamicManager = 3,
     Susfs = 4,
     VersionSpoof = 5,
-    /// CoreSU: 隐身档位 0/1/2，持久化在 `/data/adb/ksu/stealth`。
+    /// CoreSU: 隐身档位 0/1，持久化在 `/data/adb/ksu/stealth`。
     Stealth = 6,
 }
 
@@ -153,7 +153,7 @@ impl ExtensionId {
                 "Configure hide-mount, spoof uname, redirect-open, kstat and other low-level kernel tricks. Requires the SuSFS kernel module to be installed."
             }
             Self::Stealth => {
-                "CoreSU stealth. One switch: 0 off, 1 on. On means the kernel stops reporting the manager flag, so the manager resolves is_manager == false and its own UI falls into its not-installed state by itself; the kernel never touches su and never touches any UI, exactly like the original CoreSU. uid 0 is exempt so a real root shell always sees the truth. Legacy value 2 is clamped to 1. Persisted to /data/adb/ksu/stealth and restored at boot. The rescue code lives in /data/adb/ksu/stealth_code and is read, written and verified by the kernel through KSU_EXTENSION_IO, so it keeps working while stealth is on and survives clearing the manager app data."
+                "CoreSU stealth. One switch: 0 off, 1 on. On means the kernel stops treating the manager app as the manager at all: it is not the manager, it gains nothing from the allowlist, it never gets su, GET_INFO never reports the manager flag, and every privileged ioctl answers it exactly like an app that never had root. uid 0 is exempt so a real root shell still sees the truth. Value 2 is clamped to 1. Persisted to /data/adb/ksu/stealth and restored at boot. If the manager can no longer reach the kernel to switch it off, drop an empty file named ksu-stealth-off in the shared storage root and reboot: ksud clears the level at post-fs-data."
             }
         }
     }

@@ -35,16 +35,21 @@ bool always_allow(void)
 }
 
 /*
- * 隐身打开时，管理器那个 uid 的 root 申请一律拒，连白名单也不认
- * （is_uid_manager 看的是"这个 uid 是不是管理器"，不经过 is_manager()，
- * 所以隐身把 is_manager() 关掉之后这里依然是显式的一道闸）。
+ * su 的闸门。
  *
- * uid 0 不受影响：隐身始终留着一个出口 —— ksud extension set 6 0。
+ * 隐身时 is_manager() 已经是假，白名单里也不再有 "manager is always allowed"，
+ * 理论上到这里就拦不住了；但还差最后一种情况：用户手动把管理器本身拉进
+ * 白名单（历史上确实可以）。所以这里拿**原始身份**再拦一道：
+ * 隐身期间，管理器那个 appid 即使被白名单收录也拿不到 su。
+ *
+ * uid 0 不受影响：隐身始终留着出口 —— ksud extension set 6 0。
  */
 bool allowed_for_su(void)
 {
-    if (ksu_stealth_hide_manager_flag() && is_uid_manager(current_uid().val))
+    uid_t uid = current_uid().val;
+
+    if (ksu_stealth_uid_hidden(uid) && ksu_manager_uid_raw(uid))
         return false;
 
-    return is_manager() || ksu_is_allow_uid_for_current(current_uid().val);
+    return is_manager() || ksu_is_allow_uid_for_current(uid);
 }

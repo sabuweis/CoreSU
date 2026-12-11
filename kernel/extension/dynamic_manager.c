@@ -22,6 +22,7 @@
 #include "klog.h" // IWYU pragma: keep
 #include "ksu.h"
 #include "dynamic_manager.h"
+#include "extension/stealth.h"
 #include "manager/manager_identity.h"
 #include "manager/apk_sign.h"
 #include "manager/throne_tracker.h"
@@ -106,6 +107,10 @@ bool ksu_manager_package_authorized(const char *package, uid_t uid)
     int index;
     bool found = false;
 
+    /* 隐身：包名/签名也不再能认定它是管理器。 */
+    if (ksu_stealth_uid_hidden(uid))
+        return false;
+
     if (ksu_manager_appid != KSU_INVALID_APPID &&
         ksu_manager_appid == uid % KSU_PER_USER_RANGE)
         return true;
@@ -136,13 +141,29 @@ bool ksu_dynamic_manager_uid_registered(uid_t uid)
     return found;
 }
 
-bool ksu_manager_uid_authorized(uid_t uid)
+/* 原始身份：不看隐身。给 allowed_for_su() 用。 */
+bool ksu_manager_uid_raw(uid_t uid)
 {
     uid_t appid = uid % KSU_PER_USER_RANGE;
 
     if (ksu_manager_appid != KSU_INVALID_APPID && ksu_manager_appid == appid)
         return true;
     return ksu_manager_enabled() && ksu_dynamic_manager_uid_registered(uid);
+}
+
+/*
+ * 内核认定"这个 uid 是不是管理器"的唯一入口。
+ *
+ * 隐身打开时（uid 0 除外）一律返回 false，于是上游全部派生判据同时失效：
+ * is_manager()、is_uid_manager()、allowlist 的 manager 豁免、sucompat、
+ * umount 豁免、GET_INFO 的 MANAGER 位。不再需要任何逐处的隐身判断。
+ */
+bool ksu_manager_uid_authorized(uid_t uid)
+{
+    if (ksu_stealth_uid_hidden(uid))
+        return false;
+
+    return ksu_manager_uid_raw(uid);
 }
 
 void ksu_dynamic_manager_load(void)
