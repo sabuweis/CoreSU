@@ -1,5 +1,22 @@
-name: CoreSU
-on: workflow_dispatch
+name: Build CoreSU
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kernel/**'
+      - 'manager/**'
+      - 'userspace/**'
+      - 'uapi/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/build.yml'
+      - '.github/scripts/**'
+  workflow_dispatch:
+
+concurrency:
+  group: build-coresu-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-lkm:
     runs-on: ubuntu-latest
