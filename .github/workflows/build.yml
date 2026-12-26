@@ -63,15 +63,23 @@ jobs:
       with:
         targets: aarch64-linux-android
 
-    - uses: nttld/setup-ndk@v1
-      id: setup-ndk
-      with: { ndk-version: 30.0.16248370 }
-
-    - name: Export NDK Environment
+    - name: Locate Android SDK and NDK
       run: |
-        echo "ANDROID_NDK_HOME=${{ steps.setup-ndk.outputs.ndk-path }}" >> $GITHUB_ENV
+        set -eux
+        SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+        test -d "$SDK"
+        if [ -d "$SDK/ndk/30.0.16248370" ]; then
+          NDK="$SDK/ndk/30.0.16248370"
+        else
+          NDK="$(ls -d "$SDK"/ndk/* | sort -V | tail -1)"
+        fi
+        test -d "$NDK"
+        echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
         rm -f manager/local.properties
-        echo "ndk.dir=${{ steps.setup-ndk.outputs.ndk-path }}" > manager/local.properties
+        echo "ndk.dir=$NDK" > manager/local.properties
+        echo "Using NDK: $NDK"
 
     - name: Build Rust
       run: |
