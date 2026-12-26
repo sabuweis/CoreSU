@@ -31,8 +31,11 @@ jobs:
       with:
         fetch-depth: 0
     - run: |
+        set -eux
+        COUNT=$(git rev-list --count HEAD 2>/dev/null || echo 1)
+        KSU_VERSION=$((30000 + COUNT))
         cd kernel
-        CONFIG_KSU=m CC=clang make
+        CONFIG_KSU=m CC=clang make KSU_VERSION=$KSU_VERSION
         cp kernelsu.ko /tmp/${{ matrix.kmi }}_kernelsu.ko
     - uses: actions/upload-artifact@v4
       with:
