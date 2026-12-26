@@ -150,6 +150,41 @@ fun SettingPagerMiuix(
                         }
                     }
 
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        GlassDropdownPreference(
+                            backdrop = LocalPageBackdrop.current,
+                            title = stringResource(id = R.string.settings_ui_mode),
+                            summary = stringResource(id = R.string.settings_ui_mode_summary),
+                            items = UiMode.entries.map { it.name },
+                            selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
+                            onSelectedIndexChange = actions.onSetUiModeIndex
+                        )
+                        ArrowPreference(
+                            title = stringResource(id = R.string.settings_theme),
+                            summary = stringResource(id = R.string.settings_theme_summary),
+                            onClick = actions.onOpenTheme
+                        )
+                    }
+
+                    KsuIsValid {
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            val profileTemplate = stringResource(id = R.string.settings_profile_template)
+                            ArrowPreference(
+                                title = profileTemplate,
+                                summary = stringResource(id = R.string.settings_profile_template_summary),
+                                onClick = actions.onOpenProfileTemplate
+                            )
+                        }
+                    }
+
                     KsuIsValid {
                         Card(
                             modifier = Modifier
@@ -197,50 +232,6 @@ fun SettingPagerMiuix(
                                 },
                                 onClick = { showSecretDialog = true }
                             )
-                        }
-                    }
-
-                    Card(
-                        modifier = Modifier
-                            .padding(top = 12.dp)
-                            .fillMaxWidth(),
-                    ) {
-                        GlassDropdownPreference(
-                            backdrop = LocalPageBackdrop.current,
-                            title = stringResource(id = R.string.settings_ui_mode),
-                            summary = stringResource(id = R.string.settings_ui_mode_summary),
-                            items = UiMode.entries.map { it.name },
-                            selectedIndex = if (uiState.uiMode == UiMode.Material.value) 1 else 0,
-                            onSelectedIndexChange = actions.onSetUiModeIndex
-                        )
-                        ArrowPreference(
-                            title = stringResource(id = R.string.settings_theme),
-                            summary = stringResource(id = R.string.settings_theme_summary),
-                            onClick = actions.onOpenTheme
-                        )
-                    }
-
-                    KsuIsValid {
-                        Card(
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .fillMaxWidth(),
-                        ) {
-                            val profileTemplate = stringResource(id = R.string.settings_profile_template)
-                            ArrowPreference(
-                                title = profileTemplate,
-                                summary = stringResource(id = R.string.settings_profile_template_summary),
-                                onClick = actions.onOpenProfileTemplate
-                            )
-                        }
-                    }
-
-                    KsuIsValid {
-                        Card(
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .fillMaxWidth(),
-                        ) {
                             val suCompatModeItems = listOf(
                                 stringResource(id = R.string.settings_mode_enable_by_default),
                                 stringResource(id = R.string.settings_mode_disable_until_reboot),
