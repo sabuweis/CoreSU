@@ -3,7 +3,6 @@
 
 #include <linux/types.h>
 
-void ksu_stealth_load(void);
 bool ksu_stealth_is_enabled(void);
 int ksu_stealth_set(bool enabled);
 

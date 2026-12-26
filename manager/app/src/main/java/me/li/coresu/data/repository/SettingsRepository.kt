@@ -6,6 +6,7 @@ interface SettingsRepository {
     var checkModuleUpdate: Boolean
     var themeMode: Int
     var miuixMonet: Boolean
+    var miuixPureBlack: Boolean
     var keyColor: Int
     var colorStyle: String
     var colorSpec: String
@@ -14,7 +15,6 @@ interface SettingsRepository {
     var pagerInterceptionMode: Int
     var enableBlur: Boolean
     var enableFloatingBottomBar: Boolean
-    var enableFloatingBottomBarBlur: Boolean
     var enableNavigationBadge: Boolean
     var navigationRailExpanded: Boolean
     var pageScale: Float
@@ -30,8 +30,8 @@ interface SettingsRepository {
     var suLogFilters: Set<String>?
     var autoJailbreak: Boolean
     var useSoftReboot: Boolean
-    val intentToken: String
     var stealthCode: String?
+    val intentToken: String
 
     suspend fun getSuCompatStatus(): String
     suspend fun getSuCompatPersistValue(): Long?

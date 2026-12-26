@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
 import androidx.core.content.edit
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.topjohnwu.superuser.ShellUtils
 import me.li.coresu.Natives
@@ -13,15 +12,17 @@ import me.li.coresu.ksuApp
 import me.li.coresu.magica.BootCompletedReceiver
 import me.li.coresu.ui.UiMode
 import me.li.coresu.ui.screen.modulerepo.RepoSort
+import me.li.coresu.ui.theme.PaletteStyle
 import me.li.coresu.ui.util.execKsud
 import me.li.coresu.ui.util.getFeaturePersistValue
-import me.li.coresu.ui.util.getFeatureValue
 import me.li.coresu.ui.util.getFeatureStatus
+import me.li.coresu.ui.util.getFeatureValue
 import java.security.SecureRandom
 
 private const val SETTINGS_PREFS = "settings"
 private const val KEY_USE_SOFT_REBOOT = "soft_reboot"
 
+/** Prefer soft reboot: always in jailbreak mode, or when the setting is enabled. */
 fun isSoftRebootPreferred(): Boolean =
     Natives.isLateLoadMode || ksuApp.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE)
         .getBoolean(KEY_USE_SOFT_REBOOT, false)
@@ -57,6 +58,10 @@ class SettingsRepositoryImpl : SettingsRepository {
         get() = prefs.getBoolean("miuix_monet", false)
         set(value) = prefs.edit { putBoolean("miuix_monet", value) }
 
+    override var miuixPureBlack: Boolean
+        get() = prefs.getBoolean("miuix_pure_black", false)
+        set(value) = prefs.edit { putBoolean("miuix_pure_black", value) }
+
     override var keyColor: Int
         get() = prefs.getInt("key_color", 0)
         set(value) = prefs.edit { putInt("key_color", value) }
@@ -71,27 +76,24 @@ class SettingsRepositoryImpl : SettingsRepository {
 
     override var enablePredictiveBack: Boolean
         get() = prefs.getBoolean("enable_predictive_back", false)
-        set(value) = prefs.edit(commit = true) { putBoolean("enable_predictive_back", value) }
+        set(value) = prefs.edit { putBoolean("enable_predictive_back", value) }
 
     override var enableSwipeDismiss: Boolean
         get() = prefs.getBoolean("enable_swipe_dismiss", true)
         set(value) = prefs.edit { putBoolean("enable_swipe_dismiss", value) }
 
     override var pagerInterceptionMode: Int
-        get() = prefs.getInt("pager_interception_mode", 1)
-        set(value) = prefs.edit { putInt("pager_interception_mode", value.coerceIn(0, 2)) }
+        get() = prefs.getInt("pager_interception_mode", 1).let { if (it == 1) 1 else 0 }
+        set(value) = prefs.edit { putInt("pager_interception_mode", if (value == 1) 1 else 0) }
 
     override var enableBlur: Boolean
-        get() = prefs.getBoolean("enable_blur", false)
+        get() = prefs.getBoolean("enable_blur", true)
         set(value) = prefs.edit { putBoolean("enable_blur", value) }
 
     override var enableFloatingBottomBar: Boolean
         get() = prefs.getBoolean("enable_floating_bottom_bar", false)
         set(value) = prefs.edit { putBoolean("enable_floating_bottom_bar", value) }
 
-    override var enableFloatingBottomBarBlur: Boolean
-        get() = prefs.getBoolean("enable_floating_bottom_bar_blur", false)
-        set(value) = prefs.edit { putBoolean("enable_floating_bottom_bar_blur", value) }
 
     override var enableNavigationBadge: Boolean
         get() = prefs.getBoolean("enable_navigation_badge", true)
@@ -183,41 +185,67 @@ class SettingsRepositoryImpl : SettingsRepository {
     }
 
     override suspend fun getSuCompatStatus(): String = getFeatureStatus("su_compat")
+
     override suspend fun getSuCompatPersistValue(): Long? = getFeaturePersistValue("su_compat")
+
     override fun isSuEnabled(): Boolean = Natives.isSuEnabled()
+
     override fun setSuEnabled(enabled: Boolean): Boolean = Natives.setSuEnabled(enabled)
+
     override fun setSuCompatModePref(mode: Int) = prefs.edit { putInt("su_compat_mode", mode) }
+
     override fun getSuCompatModePref(): Int = prefs.getInt("su_compat_mode", 0)
 
     override suspend fun getKernelUmountStatus(): String = getFeatureStatus("kernel_umount")
+
     override fun isKernelUmountEnabled(): Boolean = Natives.isKernelUmountEnabled()
+
     override fun setKernelUmountEnabled(enabled: Boolean): Boolean = Natives.setKernelUmountEnabled(enabled)
 
     override suspend fun getSelinuxHideStatus(): String = getFeatureStatus("selinux_hide")
+
     override fun isSelinuxHideEnabled(): Boolean = Natives.isSelinuxHideEnabled()
+
     override fun setSelinuxHideEnabled(enabled: Boolean): Int = Natives.setSelinuxHideEnabled(enabled)
 
     override suspend fun getSulogStatus(): String = getFeatureStatus("sulog")
+
     override suspend fun getSulogPersistValue(): Long? = getFeaturePersistValue("sulog")
+
     override suspend fun getSulogValue(): Long? = getFeatureValue("sulog")
+
     override fun setSulogEnabled(enabled: Boolean): Boolean = execKsud("feature set sulog ${if (enabled) 1 else 0}", true)
 
     override suspend fun getAdbRootStatus(): String = getFeatureStatus("adb_root")
+
     override suspend fun getAdbRootPersistValue(): Long? = getFeaturePersistValue("adb_root")
+
     override suspend fun getAdbRootValue(): Long? = getFeatureValue("adb_root")
+
     override fun setAdbRootEnabled(enabled: Boolean): Boolean =
         if (execKsud("feature set adb_root ${if (enabled) 1 else 0}", true)) {
             ShellUtils.fastCmd("setprop ctl.restart adbd")
             true
-        } else false
+        } else {
+            false
+        }
 
     override suspend fun getShellSuAdbOnlyStatus(): String = getFeatureStatus("shell_su_adb_only")
+
     override suspend fun getShellSuAdbOnlyPersistValue(): Long? = getFeaturePersistValue("shell_su_adb_only")
+
     override suspend fun getShellSuAdbOnlyValue(): Long? = getFeatureValue("shell_su_adb_only")
-    override fun setShellSuAdbOnlyEnabled(enabled: Boolean): Boolean = execKsud("feature set shell_su_adb_only ${if (enabled) 1 else 0}", true)
+
+    override fun setShellSuAdbOnlyEnabled(enabled: Boolean): Boolean =
+        execKsud("feature set shell_su_adb_only ${if (enabled) 1 else 0}", true)
 
     override fun isDefaultUmountModules(): Boolean = Natives.isDefaultUmountModules()
+
     override fun setDefaultUmountModules(enabled: Boolean): Boolean = Natives.setDefaultUmountModules(enabled)
+
     override fun isLkmMode(): Boolean = Natives.isLkmMode
-    override fun execKsudFeatureSave() { execKsud("feature save", true) }
+
+    override fun execKsudFeatureSave() {
+        execKsud("feature save", true)
+    }
 }

@@ -5,7 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        kmi: [android12-5.10, android13-5.15, android14-6.1, android15-6.6, android16-6.12, android17-6.18]
+        kmi: [android12-5.10, android13-5.10, android13-5.15, android14-5.15, android14-6.1, android15-6.6, android16-6.12, android17-6.18]
     container:
       image: ghcr.io/ylarod/ddk-min:${{ matrix.kmi }}-20260828
       options: --privileged
@@ -42,13 +42,13 @@ jobs:
     - uses: actions/setup-java@v4
       with: { distribution: 'temurin', java-version: '21' }
 
-    - uses: dtolnay/rust-toolchain@1.91.0
+    - uses: dtolnay/rust-toolchain@stable
       with:
         targets: aarch64-linux-android
 
     - uses: nttld/setup-ndk@v1
       id: setup-ndk
-      with: { ndk-version: r29 }
+      with: { ndk-version: 30.0.16248370 }
 
     - name: Export NDK Environment
       run: |
@@ -61,11 +61,11 @@ jobs:
         mkdir -p userspace/ksud/bin/aarch64
         source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
         BUILTINS="$($CLANG_PATH --print-resource-dir)/lib/linux/libclang_rt.builtins-aarch64-android.a"
-        SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-        LIB_PATH="$SYSROOT/usr/lib/aarch64-linux-android/26"
-        export RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
+        test -f "$BUILTINS"
+        export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wno-unused-command-line-argument -C link-arg=$BUILTINS"
         cargo build --package ksuinit --target=aarch64-linux-android --release
         cp target/aarch64-linux-android/release/ksuinit userspace/ksud/bin/aarch64/
+        unset RUSTFLAGS
         cargo build --target aarch64-linux-android --release --manifest-path ./userspace/ksud/Cargo.toml
         mkdir -p manager/app/src/main/jniLibs/arm64-v8a
         cp target/aarch64-linux-android/release/ksud manager/app/src/main/jniLibs/arm64-v8a/libksud.so
@@ -83,9 +83,9 @@ jobs:
 
     - name: Prepare Release Artifacts
       run: |
-        # 1. 复制 APK 并重命名
-        cp manager/app/build/outputs/apk/release/*.apk CoreSU.apk
-        # 2. 打包纯净源码
+        VERSION_CODE=$((30000 + $(git rev-list --count HEAD)))
+        APK_NAME="CoreSU-v1.0.2_${VERSION_CODE}-release.apk"
+        cp manager/app/build/outputs/apk/release/*.apk "$APK_NAME"
         git archive --format=zip --prefix=CoreSU/ HEAD -o CoreSU-source.zip
         git archive --format=tar.gz --prefix=CoreSU/ HEAD -o CoreSU-source.tar.gz
 
@@ -93,7 +93,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: CoreSU
-        path: CoreSU.apk
+        path: CoreSU-v1.0.2_*-release.apk
 
     - name: Upload Source ZIP
       uses: actions/upload-artifact@v4

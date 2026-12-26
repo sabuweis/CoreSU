@@ -81,6 +81,26 @@ Java_me_li_coresu_Natives_isPrBuild(JNIEnv *env, jclass clazz) {
     return is_pr_build();
 }
 
+extern "C"
+JNIEXPORT jint JNICALL
+Java_me_li_coresu_Natives_stealthState(JNIEnv *env, jobject thiz) {
+    bool enabled = false;
+    if (stealth_get(&enabled) != 0) {
+        return -1;
+    }
+    return enabled ? 1 : 0;
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_me_li_coresu_Natives_stealthSet(JNIEnv *env, jobject thiz, jboolean enabled) {
+    if (stealth_set(enabled) != 0) {
+        return JNI_FALSE;
+    }
+    invalidate_get_info_cache();
+    return JNI_TRUE;
+}
+
 static void fillIntArray(JNIEnv *env, jobject list, int *data, int count) {
     auto cls = env->GetObjectClass(list);
     auto add = env->GetMethodID(cls, "add", "(Ljava/lang/Object;)Z");
@@ -141,30 +161,12 @@ static void fillArrayWithList(JNIEnv *env, jobject list, int *data, int count) {
 extern "C"
 JNIEXPORT jobject JNICALL
 Java_me_li_coresu_Natives_getAppProfile(JNIEnv *env, jobject, jstring pkg, jint uid) {
-    // Kotlin 侧声明 key 可为 null，JNI 必须先做空指针检查
-    if (!pkg) {
-        auto cls = env->FindClass("me/li/coresu/Natives$Profile");
-        if (!cls) return nullptr;
-        auto ctor = env->GetMethodID(cls, "<init>", "()V");
-        if (!ctor) return nullptr;
-        return env->NewObject(cls, ctor);
-    }
-    if (env->GetStringLength(pkg) >= KSU_MAX_PACKAGE_NAME) {
-        // 返回空 Profile 而非 null，避免 Kotlin 侧 NPE
-        auto cls = env->FindClass("me/li/coresu/Natives$Profile");
-        auto ctor = env->GetMethodID(cls, "<init>", "()V");
-        return env->NewObject(cls, ctor);
+    if (env->GetStringLength(pkg) > KSU_MAX_PACKAGE_NAME) {
+        return nullptr;
     }
 
     p_key_t key = {};
     auto cpkg = env->GetStringUTFChars(pkg, nullptr);
-    if (!cpkg) {
-        auto cls = env->FindClass("me/li/coresu/Natives$Profile");
-        if (!cls) return nullptr;
-        auto ctor = env->GetMethodID(cls, "<init>", "()V");
-        if (!ctor) return nullptr;
-        return env->NewObject(cls, ctor);
-    }
     strcpy(key, cpkg);
     env->ReleaseStringUTFChars(pkg, cpkg);
 
@@ -257,9 +259,6 @@ Java_me_li_coresu_Natives_getAppProfile(JNIEnv *env, jobject, jstring pkg, jint 
 extern "C"
 JNIEXPORT jboolean JNICALL
 Java_me_li_coresu_Natives_setAppProfile(JNIEnv *env, jobject clazz, jobject profile) {
-    if (!profile) {
-        return false;
-    }
     auto cls = env->FindClass("me/li/coresu/Natives$Profile");
 
     auto keyField = env->GetFieldID(cls, "name", "Ljava/lang/String;");
@@ -284,14 +283,11 @@ Java_me_li_coresu_Natives_setAppProfile(JNIEnv *env, jobject clazz, jobject prof
     if (!key) {
         return false;
     }
-    if (env->GetStringLength((jstring) key) >= KSU_MAX_PACKAGE_NAME) {
+    if (env->GetStringLength((jstring) key) > KSU_MAX_PACKAGE_NAME) {
         return false;
     }
 
     auto cpkg = env->GetStringUTFChars((jstring) key, nullptr);
-    if (!cpkg) {
-        return false;
-    }
     p_key_t p_key = {};
     strcpy(p_key, cpkg);
     env->ReleaseStringUTFChars((jstring) key, cpkg);
@@ -318,11 +314,7 @@ Java_me_li_coresu_Natives_setAppProfile(JNIEnv *env, jobject clazz, jobject prof
         auto templateName = env->GetObjectField(profile, rootTemplateField);
         if (templateName) {
             auto ctemplateName = env->GetStringUTFChars((jstring) templateName, nullptr);
-            if (!ctemplateName) {
-                return false;
-            }
-            strncpy(p.rp_config.template_name, ctemplateName, sizeof(p.rp_config.template_name) - 1);
-            p.rp_config.template_name[sizeof(p.rp_config.template_name) - 1] = '\0';
+            strcpy(p.rp_config.template_name, ctemplateName);
             env->ReleaseStringUTFChars((jstring) templateName, ctemplateName);
         }
 
@@ -340,11 +332,7 @@ Java_me_li_coresu_Natives_setAppProfile(JNIEnv *env, jobject clazz, jobject prof
         p.rp_config.profile.capabilities.effective = capListToBits(env, capabilities);
 
         auto cdomain = env->GetStringUTFChars((jstring) domain, nullptr);
-        if (!cdomain) {
-            return false;
-        }
-        strncpy(p.rp_config.profile.selinux_domain, cdomain, sizeof(p.rp_config.profile.selinux_domain) - 1);
-        p.rp_config.profile.selinux_domain[sizeof(p.rp_config.profile.selinux_domain) - 1] = '\0';
+        strcpy(p.rp_config.profile.selinux_domain, cdomain);
         env->ReleaseStringUTFChars((jstring) domain, cdomain);
 
         p.rp_config.profile.namespaces = env->GetIntField(profile, namespacesField);
@@ -398,22 +386,6 @@ Java_me_li_coresu_Natives_setSelinuxHideEnabled(JNIEnv *env, jobject thiz, jbool
 }
 
 extern "C"
-JNIEXPORT jint JNICALL
-Java_me_li_coresu_Natives_stealthState(JNIEnv *env, jobject thiz) {
-    bool enabled = false;
-    if (stealth_get(&enabled) != 0) {
-        return -1;
-    }
-    return enabled ? 1 : 0;
-}
-
-extern "C"
-JNIEXPORT jboolean JNICALL
-Java_me_li_coresu_Natives_stealthSet(JNIEnv *env, jobject thiz, jboolean enabled) {
-    return stealth_set(enabled) == 0;
-}
-
-extern "C"
 JNIEXPORT jstring JNICALL
 Java_me_li_coresu_Natives_getUserName(JNIEnv *env, jobject thiz, jint uid) {
     struct passwd *pw = getpwuid((uid_t) uid);
@@ -464,11 +436,6 @@ Java_me_li_coresu_magica_AppZygotePreload_forkDontCareAndExecKsud(JNIEnv *env, j
                                                                         jstring ksud_path, jstring pkg_name) {
     auto path = env->GetStringUTFChars(ksud_path, nullptr);
     auto pkg = env->GetStringUTFChars(pkg_name, nullptr);
-    if (!path || !pkg) {
-        if (path) env->ReleaseStringUTFChars(ksud_path, path);
-        if (pkg) env->ReleaseStringUTFChars(pkg_name, pkg);
-        return;
-    }
     LOGD("executing magica %s (pkg %s)", path, pkg);
     fork_dont_care_and_exec_ksud(path, pkg);
     env->ReleaseStringUTFChars(ksud_path, path);

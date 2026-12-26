@@ -32,6 +32,11 @@ bool is_manager();
 
 bool is_pr_build();
 
+// CoreSU stealth mode
+int stealth_get(bool *enabled);
+int stealth_set(bool enabled);
+void invalidate_get_info_cache();
+
 using p_key_t = char[KSU_MAX_PACKAGE_NAME];
 
 bool set_app_profile(const app_profile *profile);
@@ -55,10 +60,9 @@ bool is_selinux_hide_enabled();
 
 bool get_allow_list(struct ksu_new_get_allow_list_cmd *);
 
-// Stealth
+int get_uid_policy_snapshot(struct ksu_get_uid_policy_snapshot_cmd *cmd);
 
-int stealth_get(bool *enabled);
-int stealth_set(bool enabled);
+int get_uid_policy_event_fd(uint64_t generation);
 
 inline std::pair<int, int> legacy_get_info() {
     int32_t version = -1;

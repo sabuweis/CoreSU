@@ -16,11 +16,9 @@
 #include <climits>
 #include <sys/syscall.h>
 #include <cerrno>
-#include <mutex>
 #include "ksu.h"
 
 static int fd = -1;
-static std::mutex fd_mutex;
 
 static inline int scan_driver_fd() {
     const char *kName = "[ksu_driver]";
@@ -68,11 +66,8 @@ static inline int scan_driver_fd() {
 template<typename... Args>
 static int ksuctl(unsigned long op, Args &&... args) {
 
-    {
-        std::lock_guard<std::mutex> lock(fd_mutex);
-        if (fd < 0) {
-            fd = scan_driver_fd();
-        }
+    if (fd < 0) {
+        fd = scan_driver_fd();
     }
 
     static_assert(sizeof...(Args) <= 1, "ioctl expects at most one extra argument");
@@ -108,6 +103,34 @@ uint32_t get_version() {
 
 bool get_allow_list(struct ksu_new_get_allow_list_cmd *cmd) {
     return ksuctl(KSU_IOCTL_NEW_GET_ALLOW_LIST, cmd) == 0;
+}
+
+int get_uid_policy_snapshot(struct ksu_get_uid_policy_snapshot_cmd *cmd) {
+    return ksuctl(KSU_IOCTL_GET_UID_POLICY_SNAPSHOT, cmd);
+}
+
+int get_uid_policy_event_fd(uint64_t generation) {
+    struct ksu_get_uid_policy_event_fd_cmd cmd = {.generation = generation};
+    return ksuctl(KSU_IOCTL_GET_UID_POLICY_EVENT_FD, &cmd);
+}
+
+int stealth_get(bool *enabled) {
+    struct ksu_stealth_cmd cmd = {};
+    int ret = ksuctl(KSU_IOCTL_STEALTH_GET, &cmd);
+    if (ret == 0 && enabled) {
+        *enabled = cmd.enabled != 0;
+    }
+    return ret;
+}
+
+int stealth_set(bool enabled) {
+    struct ksu_stealth_cmd cmd = {};
+    cmd.enabled = enabled ? 1 : 0;
+    return ksuctl(KSU_IOCTL_STEALTH_SET, &cmd);
+}
+
+void invalidate_get_info_cache() {
+    memset(&g_version, 0, sizeof(g_version));
 }
 
 bool is_safe_mode() {
@@ -232,21 +255,6 @@ int set_selinux_hide_enabled(bool enabled) {
         return -errno;
     }
     return 0;
-}
-
-int stealth_get(bool *enabled) {
-    struct ksu_stealth_cmd cmd = {};
-    int ret = ksuctl(KSU_IOCTL_STEALTH_GET, &cmd);
-    if (ret == 0 && enabled) {
-        *enabled = cmd.enabled != 0;
-    }
-    return ret;
-}
-
-int stealth_set(bool enabled) {
-    struct ksu_stealth_cmd cmd = {};
-    cmd.enabled = enabled ? 1 : 0;
-    return ksuctl(KSU_IOCTL_STEALTH_SET, &cmd);
 }
 
 bool is_selinux_hide_enabled() {

@@ -13,13 +13,13 @@ jobs:
     - uses: actions/setup-java@v4
       with: { distribution: 'temurin', java-version: '21' }
 
-    - uses: dtolnay/rust-toolchain@master
+    - uses: dtolnay/rust-toolchain@stable
       with:
-        toolchain: '1.91.0'
+        targets: aarch64-linux-android
 
     - uses: nttld/setup-ndk@v1
       id: setup-ndk
-      with: { ndk-version: r29 }
+      with: { ndk-version: 30.0.16248370 }
 
     - name: Export NDK Environment
       run: |
@@ -31,9 +31,12 @@ jobs:
       run: |
         mkdir -p userspace/ksud/bin/aarch64
         source .github/scripts/setup-rust-build.sh aarch64-linux-android 26
-        export RUSTFLAGS="-C target-feature=-crt-static -C link-arg=-Wl,-z,max-page-size=16384"
+        BUILTINS="$($CLANG_PATH --print-resource-dir)/lib/linux/libclang_rt.builtins-aarch64-android.a"
+        test -f "$BUILTINS"
+        export RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wno-unused-command-line-argument -C link-arg=$BUILTINS"
         cargo build --package ksuinit --target=aarch64-linux-android --release
         cp target/aarch64-linux-android/release/ksuinit userspace/ksud/bin/aarch64/
+        unset RUSTFLAGS
         cargo build --target aarch64-linux-android --release --manifest-path ./userspace/ksud/Cargo.toml
         mkdir -p manager/app/src/main/jniLibs/arm64-v8a
         cp target/aarch64-linux-android/release/ksud manager/app/src/main/jniLibs/arm64-v8a/libksud.so
@@ -51,9 +54,9 @@ jobs:
 
     - name: Prepare Release Artifacts
       run: |
-        # 1. 复制 APK 并重命名
-        cp manager/app/build/outputs/apk/release/*.apk CoreSU.apk
-        # 2. 打包纯净源码 (自动排除未跟踪的 build/target 目录)
+        VERSION_CODE=$((30000 + $(git rev-list --count HEAD)))
+        APK_NAME="CoreSU-v1.0.2_${VERSION_CODE}-test.apk"
+        cp manager/app/build/outputs/apk/release/*.apk "$APK_NAME"
         git archive --format=zip --prefix=CoreSU/ HEAD -o CoreSU-source.zip
         git archive --format=tar.gz --prefix=CoreSU/ HEAD -o CoreSU-source.tar.gz
 
@@ -61,7 +64,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: CoreSU
-        path: CoreSU.apk
+        path: CoreSU-v1.0.2_*-test.apk
 
     - name: Upload Source ZIP
       uses: actions/upload-artifact@v4

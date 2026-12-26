@@ -5,20 +5,28 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import me.li.coresu.ui.util.LocalPageBackdrop
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val SecretCodeInputTransformation = InputTransformation {
+    val text = asCharSequence()
+    if (text.length > 12 || !text.all(Char::isDigit)) {
+        revertAllChanges()
+    }
+}
 
 @Composable
 fun SecretKeyDialog(
@@ -27,42 +35,45 @@ fun SecretKeyDialog(
     onDismissRequest: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    OverlayDialog(
+    GlassDialog(
+        backdrop = LocalPageBackdrop.current,
         show = show,
         title = "设置超级密钥",
         summary = "请输入 4~12 位纯数字",
         onDismissRequest = onDismissRequest,
         content = {
-            var text by remember(show) { mutableStateOf(currentCode) }
-            TextField(
+            val field = remember(show) {
+                TextFieldState(currentCode.filter(Char::isDigit).take(12))
+            }
+            GlassTextField(
                 modifier = Modifier.padding(bottom = 16.dp),
-                value = text,
-                maxLines = 1,
-                onValueChange = { newValue ->
-                    if (newValue.length <= 12 && newValue.all { it.isDigit() }) {
-                        text = newValue
-                    }
-                },
+                state = field,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                inputTransformation = SecretCodeInputTransformation,
             )
             Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    text = stringResource(android.R.string.cancel),
+                GlassDialogButton(
                     onClick = onDismissRequest,
                     modifier = Modifier.weight(1f),
-                )
+                ) {
+                    Text(stringResource(android.R.string.cancel), style = MiuixTheme.textStyles.button)
+                }
                 Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = stringResource(android.R.string.ok),
+                GlassDialogButton(
                     onClick = {
-                        if (text.length >= 4) {
-                            onConfirm(text)
+                        val code = field.text.toString()
+                        if (code.length in 4..12) {
+                            onConfirm(code)
                             onDismissRequest()
                         }
                     },
+                    enabled = field.text.length in 4..12,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(stringResource(android.R.string.ok), style = MiuixTheme.textStyles.button)
+                }
             }
-        }
+        },
     )
 }

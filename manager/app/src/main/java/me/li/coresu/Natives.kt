@@ -53,12 +53,12 @@ object Natives {
     val isManager: Boolean
         external get
 
-    /** 隐身模式:1 = 开启, 0 = 关闭, -1 = 内核不支持 */
-    external fun stealthState(): Int
-    external fun stealthSet(enabled: Boolean): Boolean
-
     val isPrBuild: Boolean
         external get
+
+    /** CoreSU stealth: 1 = enabled, 0 = disabled, -1 = unsupported/unavailable. */
+    external fun stealthState(): Int
+    external fun stealthSet(enabled: Boolean): Boolean
 
     external fun uidShouldUmount(uid: Int): Boolean
 
