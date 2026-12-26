@@ -63,23 +63,16 @@ jobs:
       with:
         targets: aarch64-linux-android
 
-    - name: Locate Android SDK and NDK
+    # Rust (ksuinit/ksud) uses NDK 29 like upstream; NDK 30's libc.a already
+    # defines rust_eh_personality and breaks ksuinit's static link.
+    - uses: nttld/setup-ndk@v1
+      id: setup-ndk
+      with: { ndk-version: r29 }
+
+    - name: Export Rust NDK
       run: |
-        set -eux
-        SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-        test -d "$SDK"
-        if [ -d "$SDK/ndk/30.0.16248370" ]; then
-          NDK="$SDK/ndk/30.0.16248370"
-        else
-          NDK="$(ls -d "$SDK"/ndk/* | sort -V | tail -1)"
-        fi
-        test -d "$NDK"
-        echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-        echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-        echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
-        rm -f manager/local.properties
-        echo "ndk.dir=$NDK" > manager/local.properties
-        echo "Using NDK: $NDK"
+        echo "ANDROID_NDK_HOME=${{ steps.setup-ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
+        test -d "${{ steps.setup-ndk.outputs.ndk-path }}"
 
     - name: Build Rust
       run: |
@@ -94,6 +87,24 @@ jobs:
         cargo build --target aarch64-linux-android --release --manifest-path ./userspace/ksud/Cargo.toml
         mkdir -p manager/app/src/main/jniLibs/arm64-v8a
         cp target/aarch64-linux-android/release/ksud manager/app/src/main/jniLibs/arm64-v8a/libksud.so
+
+    - name: Locate Gradle NDK
+      run: |
+        set -eux
+        SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+        test -d "$SDK"
+        if [ -d "$SDK/ndk/30.0.16248370" ]; then
+          GRADLE_NDK="$SDK/ndk/30.0.16248370"
+        else
+          GRADLE_NDK="$(ls -d "$SDK"/ndk/* | sort -V | tail -1)"
+        fi
+        test -d "$GRADLE_NDK"
+        echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+        echo "ANDROID_NDK_HOME=$GRADLE_NDK" >> "$GITHUB_ENV"
+        rm -f manager/local.properties
+        echo "ndk.dir=$GRADLE_NDK" > manager/local.properties
+        echo "Gradle NDK: $GRADLE_NDK"
 
     - name: Sign APK
       run: |
